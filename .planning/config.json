@@ -1,0 +1,13 @@
+{
+  "project_name": "ApexStore - Universal Multi-Category E-Commerce Platform",
+  "version": "1.0.0",
+  "mode": "production-ready",
+  "workflow": "gsd-systematic",
+  "stack": {
+    "frontend": "React 18 + Vite + TypeScript + Tailwind CSS + Framer Motion + Lucide Icons",
+    "backend": "Node.js + Express + TypeScript + Prisma ORM + PostgreSQL",
+    "auth": "JWT + bcrypt + RBAC (Admin, Customer)",
+    "payment": "Razorpay + Stripe Adapter + Sandbox Test Gateway",
+    "storage": "Local & Cloud-ready file uploads with secure signed digital download links"
+  }
+}
