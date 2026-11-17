@@ -8,6 +8,7 @@ import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { ProductCard } from '../components/product/ProductCard';
 import { WriteReviewModal } from '../components/product/WriteReviewModal';
+import { SEOHead } from '../components/common/SEOHead';
 import {
   Star,
   Heart,
@@ -113,6 +114,41 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug, onNa
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-16">
+      <SEOHead
+        title={`${product.title} — Buy Online`}
+        description={product.shortDescription || product.description.slice(0, 155)}
+        canonicalUrl={`https://apexstore.com/product/${product.slug}`}
+        image={images[0]?.url}
+        type="product"
+        jsonLd={{
+          '@context': 'https://schema.org',
+          '@type': 'Product',
+          name: product.title,
+          image: images.map((img) => img.url),
+          description: product.shortDescription || product.description,
+          sku: selectedVariant?.sku || product.sku,
+          brand: product.brand ? { '@type': 'Brand', name: product.brand.name } : undefined,
+          offers: {
+            '@type': 'Offer',
+            url: `https://apexstore.com/product/${product.slug}`,
+            priceCurrency: 'INR',
+            price: currentPrice,
+            availability: isOutOfStock
+              ? 'https://schema.org/OutOfStock'
+              : 'https://schema.org/InStock',
+            itemCondition: 'https://schema.org/NewCondition',
+          },
+          aggregateRating:
+            product.ratingCount > 0
+              ? {
+                  '@type': 'AggregateRating',
+                  ratingValue: product.ratingAvg,
+                  reviewCount: product.ratingCount,
+                }
+              : undefined,
+        }}
+      />
+
       {/* Breadcrumb Navigation */}
       <nav className="text-xs text-slate-500 flex items-center gap-2">
         <button onClick={() => onNavigate('home')} className="hover:text-slate-900">Home</button>

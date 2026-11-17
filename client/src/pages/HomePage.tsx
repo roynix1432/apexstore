@@ -3,6 +3,7 @@ import { productApi, categoryApi } from '../services/api';
 import { Product, Category } from '../types';
 import { ProductCard } from '../components/product/ProductCard';
 import { Button } from '../components/ui/Button';
+import { SEOHead } from '../components/common/SEOHead';
 import {
   ArrowRight,
   ShieldCheck,
@@ -74,6 +75,23 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
 
   return (
     <div className="space-y-16 sm:space-y-24 pb-16">
+      <SEOHead
+        title="Universal Commerce & Software Standard"
+        description="Shop flagship consumer electronics, designer apparel, architectural home decor, and instant digital assets & developer tools in one unified universal store."
+        canonicalUrl="https://apexstore.com/"
+        jsonLd={{
+          '@context': 'https://schema.org',
+          '@type': 'WebSite',
+          'name': 'ApexStore Universal',
+          'url': 'https://apexstore.com/',
+          'potentialAction': {
+            '@type': 'SearchAction',
+            'target': 'https://apexstore.com/shop?search={search_term_string}',
+            'query-input': 'required name=search_term_string',
+          },
+        }}
+      />
+
       {/* 1. Hero Promotional Staging Section */}
       <section className="relative overflow-hidden bg-slate-900 text-white pt-12 pb-20 sm:pt-20 sm:pb-28">
         {/* Subtle geometric gradient backdrop (restrained, high-end Apple/Linear style) */}

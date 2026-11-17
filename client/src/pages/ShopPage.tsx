@@ -3,6 +3,7 @@ import { productApi, categoryApi } from '../services/api';
 import { Product, Category } from '../types';
 import { ProductCard } from '../components/product/ProductCard';
 import { Skeleton } from '../components/ui/Skeleton';
+import { SEOHead } from '../components/common/SEOHead';
 import {
   SlidersHorizontal,
   ChevronDown,
@@ -134,6 +135,25 @@ export const ShopPage: React.FC<ShopPageProps> = ({ initialParams = {}, onNaviga
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+      <SEOHead
+        title={
+          selectedCategory
+            ? `${selectedCategory.charAt(0).toUpperCase() + selectedCategory.slice(1).replace('-', ' ')} Collection`
+            : searchQuery
+            ? `Search: "${searchQuery}"`
+            : 'All Departments & Catalog'
+        }
+        description={`Explore verified products in ${selectedCategory || 'all departments'}. Compare prices, specifications, and verified customer reviews on ApexStore.`}
+        canonicalUrl={`https://apexstore.com/shop${selectedCategory ? `?category=${selectedCategory}` : ''}`}
+        jsonLd={{
+          '@context': 'https://schema.org',
+          '@type': 'CollectionPage',
+          name: selectedCategory || 'Store Catalog',
+          url: `https://apexstore.com/shop${selectedCategory ? `?category=${selectedCategory}` : ''}`,
+          description: 'Catalog listing of physical electronics, apparel, and digital software products.',
+        }}
+      />
+
       {/* Top Header / Breadcrumb & View Controls */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
         <div>

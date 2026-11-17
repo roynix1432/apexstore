@@ -1,0 +1,18 @@
+# ApexStore Universal Robots.txt
+# https://apexstore.com
+
+User-agent: *
+Allow: /
+Allow: /shop
+Allow: /products/
+Allow: /categories/
+
+# Disallow private user & administrative surfaces
+Disallow: /admin
+Disallow: /account
+Disallow: /checkout
+Disallow: /cart
+Disallow: /api/
+
+# Sitemap location
+Sitemap: https://apexstore.com/sitemap.xml

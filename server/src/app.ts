@@ -16,6 +16,7 @@ import paymentRoutes from './routes/payment.routes';
 import digitalRoutes from './routes/digital.routes';
 import adminRoutes from './routes/admin.routes';
 import reviewRoutes from './routes/review.routes';
+import seoRoutes from './routes/seo.routes';
 
 const app = express();
 
@@ -43,6 +44,9 @@ app.get('/api/health', (req, res) => {
     environment: env.NODE_ENV,
   });
 });
+
+// SEO Routes (Sitemap.xml and Robots.txt)
+app.use('/', seoRoutes);
 
 // Primary API Endpoints
 app.use('/api/auth', authRoutes);
