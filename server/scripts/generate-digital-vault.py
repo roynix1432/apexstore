@@ -21,6 +21,8 @@ from batch_02_part1 import build_batch_02_part1
 from batch_02_part2 import build_batch_02_part2
 from batch_03_part1 import build_batch_03_part1
 from batch_03_part2 import build_batch_03_part2
+from batch_04_part1 import build_batch_04_part1
+from batch_04_part2 import build_batch_04_part2
 
 BASE_DIR = Path(__file__).resolve().parent.parent / "uploads" / "digital-vault"
 BASE_DIR.mkdir(parents=True, exist_ok=True)
@@ -751,6 +753,8 @@ def register_all_rich_packages() -> None:
     CUSTOM_RICH_PACKAGES.update(build_batch_02_part2())
     CUSTOM_RICH_PACKAGES.update(build_batch_03_part1())
     CUSTOM_RICH_PACKAGES.update(build_batch_03_part2())
+    CUSTOM_RICH_PACKAGES.update(build_batch_04_part1())
+    CUSTOM_RICH_PACKAGES.update(build_batch_04_part2())
 
 
 if __name__ == "__main__":
