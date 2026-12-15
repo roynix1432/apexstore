@@ -9,14 +9,14 @@ if (!process.env.DATABASE_URL && process.env.NETLIFY_DB_URL) {
 }
 
 function resolveUploadDir(): string {
-  if (process.env.UPLOAD_DIR) {
-    return process.env.UPLOAD_DIR;
-  }
-
+  const configured = process.env.UPLOAD_DIR?.trim();
   const candidates = [
+    ...(configured ? [path.resolve(configured), configured] : []),
     path.resolve(__dirname, '../../uploads'),
+    path.resolve(__dirname, '../server/uploads'),
     path.resolve(process.cwd(), 'server/uploads'),
     path.resolve(process.cwd(), 'uploads'),
+    '/var/task/server/uploads',
   ];
 
   for (const dir of candidates) {
@@ -25,7 +25,15 @@ function resolveUploadDir(): string {
     }
   }
 
-  return candidates[0];
+  return configured || candidates[0];
+}
+
+function resolveClientUrl(): string {
+  const raw = process.env.CLIENT_URL?.trim();
+  if (raw && !raw.includes('your-site-name')) {
+    return raw;
+  }
+  return process.env.URL || process.env.DEPLOY_PRIME_URL || 'http://localhost:5173';
 }
 
 export const env = {
@@ -34,7 +42,7 @@ export const env = {
   DATABASE_URL: process.env.DATABASE_URL || 'postgresql://postgres:postgres@localhost:5442/universal_shop?schema=public',
   JWT_SECRET: process.env.JWT_SECRET || (process.env.NODE_ENV === 'production' ? '' : 'dev-local-jwt-key'),
   JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || '7d',
-  CLIENT_URL: process.env.CLIENT_URL || process.env.URL || process.env.DEPLOY_PRIME_URL || 'http://localhost:5173',
+  CLIENT_URL: resolveClientUrl(),
   RAZORPAY_KEY_ID: process.env.RAZORPAY_KEY_ID || '',
   RAZORPAY_KEY_SECRET: process.env.RAZORPAY_KEY_SECRET || '',
   WHOP_API_KEY: process.env.WHOP_API_KEY || '',
