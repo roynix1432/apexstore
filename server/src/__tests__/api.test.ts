@@ -93,4 +93,139 @@ describe('ApexStore Core E-Commerce API Endpoints', () => {
     expect(res.body.data.metrics).toHaveProperty('totalRevenue');
     expect(res.body.data.metrics).toHaveProperty('totalOrders');
   });
+
+  test('Digital Catalog: At least 20 genuine Whop-ToS digital/subscription products seeded', async () => {
+    const [digitalRes, subRes] = await Promise.all([
+      request(app).get('/api/products?productType=DIGITAL&limit=50'),
+      request(app).get('/api/products?productType=SUBSCRIPTION&limit=50'),
+    ]);
+    expect(digitalRes.status).toBe(200);
+    expect(subRes.status).toBe(200);
+
+    const totalDigitalAndSub =
+      digitalRes.body.data.pagination.total + subRes.body.data.pagination.total;
+    expect(totalDigitalAndSub).toBeGreaterThanOrEqual(20);
+  });
+
+  test('Whop Redirect Flow: Direct checkout, signed return verification, and genuine ZIP download', async () => {
+    const prodRes = await request(app).get('/api/products/bento-analytics-dashboard-ui-kit');
+    expect(prodRes.status).toBe(200);
+    const bentoProduct = prodRes.body.data;
+
+    // 1. Create direct Whop checkout redirect
+    const checkoutRes = await request(app)
+      .post('/api/payments/whop/direct-checkout')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        productId: bentoProduct.id,
+        variantId: bentoProduct.variants[0]?.id,
+        quantity: 1,
+      });
+
+    expect(checkoutRes.status).toBe(201);
+    expect(checkoutRes.body.data.redirectUrl).toContain('view=whop-checkout');
+
+    const redirectParsed = new URL(checkoutRes.body.data.redirectUrl);
+    const orderId = redirectParsed.searchParams.get('orderId')!;
+    const paymentId = redirectParsed.searchParams.get('payment')!;
+    const sig = redirectParsed.searchParams.get('sig')!;
+    expect(orderId).toBeTruthy();
+    expect(paymentId).toBeTruthy();
+    expect(sig).toBeTruthy();
+
+    // 2. Reject tampered signature on return confirmation
+    const tamperedRes = await request(app)
+      .post('/api/payments/whop/confirm-return')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        orderId,
+        paymentId,
+        status: 'succeeded',
+        sig: '0'.repeat(64),
+      });
+    expect(tamperedRes.status).toBe(400);
+
+    // 3. Confirm valid signed return redirect
+    const confirmRes = await request(app)
+      .post('/api/payments/whop/confirm-return')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        orderId,
+        paymentId,
+        status: 'succeeded',
+        sig,
+      });
+    expect(confirmRes.status).toBe(200);
+    expect(confirmRes.body.data.paymentStatus).toBe('CAPTURED');
+    expect(confirmRes.body.data.status).toBe('DELIVERED');
+
+    // 4. Verify license & genuine ZIP archive stream
+    const orderRes = await request(app)
+      .get(`/api/orders/${orderId}`)
+      .set('Authorization', `Bearer ${authToken}`);
+    expect(orderRes.status).toBe(200);
+    expect(orderRes.body.data.items[0].digitalLicense.licenseKey).toMatch(/^APEX-LIC-/);
+    const dlToken = orderRes.body.data.downloadPermissions[0].token;
+
+    const fileRes = await request(app)
+      .get(`/api/digital/download/${dlToken}`)
+      .buffer(true)
+      .parse((res, callback) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (chunk: Buffer) => chunks.push(chunk));
+        res.on('end', () => callback(null, Buffer.concat(chunks)));
+      });
+    expect(fileRes.status).toBe(200);
+    expect(fileRes.headers['content-type']).toContain('application/zip');
+    // Genuine ZIP magic header "PK"
+    expect(Buffer.isBuffer(fileRes.body)).toBe(true);
+    expect((fileRes.body as Buffer).subarray(0, 2).toString('utf8')).toBe('PK');
+  });
+
+  test('Whop Webhook: Rejects invalid HMAC and fulfills valid order payment event', async () => {
+    const crypto = await import('crypto');
+    const prodRes = await request(app).get('/api/products/nextjs-mdx-docs-changelog-starter');
+    const prod = prodRes.body.data;
+
+    const checkoutRes = await request(app)
+      .post('/api/payments/whop/direct-checkout')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ productId: prod.id, quantity: 1 });
+    const orderId = checkoutRes.body.data.orderId;
+
+    const webhookBody = {
+      action: 'payment.succeeded',
+      data: {
+        id: 'pay_whop_webhook_test_001',
+        status: 'succeeded',
+        metadata: { order_id: orderId },
+      },
+    };
+    const raw = JSON.stringify(webhookBody);
+
+    const badRes = await request(app)
+      .post('/api/payments/whop/webhook')
+      .set('x-whop-signature', '0'.repeat(64))
+      .set('Content-Type', 'application/json')
+      .send(raw);
+    expect(badRes.status).toBe(401);
+
+    const validSig = crypto
+      .createHmac('sha256', process.env.WHOP_WEBHOOK_SECRET || 'whsec_apexstore_whop_dev_2026')
+      .update(raw)
+      .digest('hex');
+
+    const okRes = await request(app)
+      .post('/api/payments/whop/webhook')
+      .set('x-whop-signature', validSig)
+      .set('Content-Type', 'application/json')
+      .send(raw);
+    expect(okRes.status).toBe(200);
+    expect(okRes.body.received).toBe(true);
+
+    const orderRes = await request(app)
+      .get(`/api/orders/${orderId}`)
+      .set('Authorization', `Bearer ${authToken}`);
+    expect(orderRes.body.data.paymentStatus).toBe('CAPTURED');
+  });
 });

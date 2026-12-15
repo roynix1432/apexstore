@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { productApi } from '../services/api';
+import { productApi, paymentApi } from '../services/api';
 import { Product, ProductVariant } from '../types';
 import { useCart } from '../context/CartContext';
 import { useWishlist } from '../context/WishlistContext';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { ProductCard } from '../components/product/ProductCard';
@@ -21,6 +22,7 @@ import {
   Download,
   AlertCircle,
   MessageSquarePlus,
+  ExternalLink,
 } from 'lucide-react';
 
 interface ProductDetailPageProps {
@@ -35,10 +37,12 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug, onNa
   const [quantity, setQuantity] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
   const [isWriteReviewOpen, setIsWriteReviewOpen] = useState(false);
+  const [isWhopRedirecting, setIsWhopRedirecting] = useState(false);
 
   const { addToCart } = useCart();
   const { isInWishlist, toggleWishlist } = useWishlist();
   const { user } = useAuth();
+  const { showToast } = useToast();
 
   const loadProduct = async () => {
     setIsLoading(true);
@@ -110,6 +114,34 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug, onNa
     if (isOutOfStock) return;
     await addToCart(product.id, selectedVariant?.id, quantity);
     onNavigate('checkout');
+  };
+
+  const handleWhopRedirectCheckout = async () => {
+    if (isOutOfStock) return;
+    // If guest user has no email yet, add to bag and route to checkout with Whop preselected
+    if (!user) {
+      await addToCart(product.id, selectedVariant?.id, quantity);
+      onNavigate('checkout', { method: 'WHOP' });
+      return;
+    }
+
+    setIsWhopRedirecting(true);
+    try {
+      const res = await paymentApi.whopDirectCheckout({
+        productId: product.id,
+        variantId: selectedVariant?.id || null,
+        quantity,
+      });
+      if (res.data.success && res.data.data?.redirectUrl) {
+        showToast('Redirecting to Whop checkout...');
+        window.location.assign(res.data.data.redirectUrl);
+        return;
+      }
+      throw new Error('Could not initialize Whop checkout URL');
+    } catch (err: any) {
+      showToast(err.response?.data?.message || err.message || 'Whop redirect failed', 'error');
+      setIsWhopRedirecting(false);
+    }
   };
 
   return (
@@ -184,6 +216,14 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug, onNa
                 <Badge variant="brand" className="bg-blue-600 text-white border-0 shadow-md">
                   <Zap className="w-3 h-3 mr-1" />
                   INSTANT DIGITAL ASSET
+                </Badge>
+              </div>
+            )}
+            {product.productType === 'SUBSCRIPTION' && (
+              <div className="absolute top-4 left-4">
+                <Badge variant="brand" className="bg-indigo-600 text-white border-0 shadow-md">
+                  <Zap className="w-3 h-3 mr-1" />
+                  WHOP-COMPLIANT PASS
                 </Badge>
               </div>
             )}
@@ -394,6 +434,21 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug, onNa
             >
               {isPhysical ? 'Buy Now with 1-Click Checkout' : 'Buy Now & Download Immediately'}
             </Button>
+
+            {/* Whop Hosted Checkout Redirect Button */}
+            {!isPhysical && (
+              <Button
+                variant="outline"
+                size="lg"
+                disabled={isOutOfStock}
+                isLoading={isWhopRedirecting}
+                onClick={handleWhopRedirectCheckout}
+                rightIcon={<ExternalLink className="w-4 h-4 text-orange-600" />}
+                className="w-full h-11 font-semibold border-orange-300 text-orange-700 hover:bg-orange-50"
+              >
+                Checkout via Whop Redirect
+              </Button>
+            )}
           </div>
 
           {/* Delivery & Trust Badges */}

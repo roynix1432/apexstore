@@ -4,6 +4,13 @@ import { prisma } from '../config/db';
 import { AppError } from '../middleware/errorHandler';
 import { ProductType, ProductStatus, Prisma } from '@prisma/client';
 
+const safeHttpUrlSchema = z
+  .string()
+  .url('Must be a valid URL')
+  .refine((u) => /^https?:\/\//i.test(u), 'URL must use http or https')
+  .optional()
+  .nullable();
+
 const productSchema = z.object({
   title: z.string().min(1, 'Title is required'),
   slug: z.string().min(1, 'Slug is required'),
@@ -22,6 +29,8 @@ const productSchema = z.object({
   specifications: z.record(z.any()).optional().nullable(),
   returnPolicy: z.string().optional().nullable(),
   deliveryInfo: z.string().optional().nullable(),
+  whopPlanId: z.string().optional().nullable(),
+  whopCheckoutUrl: safeHttpUrlSchema,
   images: z.array(
     z.object({
       url: z.string().url(),
@@ -38,6 +47,8 @@ const productSchema = z.object({
       attributes: z.record(z.any()),
       isDefault: z.boolean().default(false),
       quantity: z.number().int().min(0).default(10),
+      whopPlanId: z.string().optional().nullable(),
+      whopCheckoutUrl: safeHttpUrlSchema,
     })
   ).optional(),
 });
@@ -389,6 +400,8 @@ export async function createProduct(req: Request, res: Response, next: NextFunct
         specifications: data.specifications || {},
         returnPolicy: data.returnPolicy,
         deliveryInfo: data.deliveryInfo,
+        whopPlanId: data.whopPlanId || null,
+        whopCheckoutUrl: data.whopCheckoutUrl || null,
         images: data.images && data.images.length > 0
           ? {
               create: data.images.map((img, idx) => ({
@@ -408,6 +421,8 @@ export async function createProduct(req: Request, res: Response, next: NextFunct
                 compareAtPrice: v.compareAtPrice,
                 attributes: v.attributes,
                 isDefault: v.isDefault || idx === 0,
+                whopPlanId: v.whopPlanId || null,
+                whopCheckoutUrl: v.whopCheckoutUrl || null,
                 inventory: {
                   create: {
                     quantity: v.quantity,
@@ -476,6 +491,8 @@ export async function updateProduct(req: Request, res: Response, next: NextFunct
         specifications: data.specifications || undefined,
         returnPolicy: data.returnPolicy,
         deliveryInfo: data.deliveryInfo,
+        whopPlanId: data.whopPlanId,
+        whopCheckoutUrl: data.whopCheckoutUrl,
       },
       include: {
         images: true,

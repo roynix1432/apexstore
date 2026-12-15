@@ -92,6 +92,8 @@ export interface ProductVariant {
   attributes: Record<string, string>;
   isDefault: boolean;
   image?: string | null;
+  whopPlanId?: string | null;
+  whopCheckoutUrl?: string | null;
   inventory?: Inventory | null;
 }
 
@@ -144,6 +146,8 @@ export interface Product {
   specifications?: Record<string, string> | null;
   returnPolicy?: string | null;
   deliveryInfo?: string | null;
+  whopPlanId?: string | null;
+  whopCheckoutUrl?: string | null;
   viewsCount: number;
   salesCount: number;
   ratingAvg: number;

@@ -36,7 +36,7 @@ const createOrderSchema = z.object({
     })
     .optional()
     .nullable(),
-  paymentProvider: z.enum(['RAZORPAY', 'SANDBOX', 'STRIPE']).default('RAZORPAY'),
+  paymentProvider: z.enum(['RAZORPAY', 'SANDBOX', 'STRIPE', 'WHOP']).default('RAZORPAY'),
   paymentMethod: z.string().default('UPI'),
   couponCode: z.string().optional().nullable(),
 });

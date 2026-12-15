@@ -65,6 +65,19 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onNaviga
   const [couponVal, setCouponVal] = useState<number>(10);
   const [couponMin, setCouponMin] = useState<number>(500);
 
+  // Whop Redirect & Product Modal state
+  const [editingWhopProduct, setEditingWhopProduct] = useState<Product | null>(null);
+  const [whopCheckoutUrlInput, setWhopCheckoutUrlInput] = useState('');
+  const [whopPlanIdInput, setWhopPlanIdInput] = useState('');
+  const [isNewProductOpen, setIsNewProductOpen] = useState(false);
+  const [newProdTitle, setNewProdTitle] = useState('');
+  const [newProdSlug, setNewProdSlug] = useState('');
+  const [newProdPrice, setNewProdPrice] = useState('1999');
+  const [newProdType, setNewProdType] = useState<'DIGITAL' | 'SUBSCRIPTION' | 'PHYSICAL'>('DIGITAL');
+  const [newProdCategoryId, setNewProdCategoryId] = useState('');
+  const [newProdDesc, setNewProdDesc] = useState('');
+  const [newProdWhopUrl, setNewProdWhopUrl] = useState('');
+
   // Load all initial admin data
   const loadDashboardData = async () => {
     setIsLoading(true);
@@ -202,6 +215,60 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onNaviga
       await loadDashboardData();
     } catch (err) {
       showToast('Failed to delete coupon', 'error');
+    }
+  };
+
+  const handleSaveWhopConfig = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingWhopProduct) return;
+    try {
+      const res = await productApi.update(editingWhopProduct.id, {
+        whopCheckoutUrl: whopCheckoutUrlInput.trim() || null,
+        whopPlanId: whopPlanIdInput.trim() || null,
+      });
+      if (res.data.success) {
+        showToast('Whop checkout redirect settings saved');
+        setEditingWhopProduct(null);
+        await loadDashboardData();
+      }
+    } catch (err: any) {
+      showToast(err.response?.data?.message || 'Failed to save Whop redirect URL', 'error');
+    }
+  };
+
+  const handleCreateProduct = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const catId = newProdCategoryId || categories[0]?.id;
+    if (!catId) {
+      showToast('Create a category first', 'error');
+      return;
+    }
+    try {
+      const res = await productApi.create({
+        title: newProdTitle.trim(),
+        slug: newProdSlug.trim(),
+        description: newProdDesc.trim() || newProdTitle.trim(),
+        shortDescription: newProdDesc.trim().slice(0, 140),
+        productType: newProdType,
+        basePrice: parseFloat(newProdPrice),
+        categoryId: catId,
+        whopCheckoutUrl: newProdWhopUrl.trim() || null,
+        deliveryInfo:
+          newProdType === 'PHYSICAL'
+            ? 'Standard courier delivery.'
+            : 'Instant digital download & license key via ApexStore or Whop checkout.',
+      });
+      if (res.data.success) {
+        showToast('Product created successfully');
+        setIsNewProductOpen(false);
+        setNewProdTitle('');
+        setNewProdSlug('');
+        setNewProdDesc('');
+        setNewProdWhopUrl('');
+        await loadDashboardData();
+      }
+    } catch (err: any) {
+      showToast(err.response?.data?.message || 'Failed to create product', 'error');
     }
   };
 
@@ -529,7 +596,10 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onNaviga
             <Button
               variant="primary"
               size="sm"
-              onClick={() => onNavigate('shop')}
+              onClick={() => {
+                setNewProdCategoryId(categories[0]?.id || '');
+                setIsNewProductOpen(true);
+              }}
               leftIcon={<Plus className="w-3.5 h-3.5" />}
             >
               Add New Product
@@ -585,7 +655,17 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onNaviga
                         )}
                       </td>
                       <td className="py-3 px-3 text-slate-600">{p.salesCount} sold</td>
-                      <td className="py-3 px-3 text-right">
+                      <td className="py-3 px-3 text-right space-x-3">
+                        <button
+                          onClick={() => {
+                            setEditingWhopProduct(p);
+                            setWhopCheckoutUrlInput(p.whopCheckoutUrl || '');
+                            setWhopPlanIdInput(p.whopPlanId || '');
+                          }}
+                          className="text-orange-600 hover:text-orange-800 font-semibold"
+                        >
+                          {p.whopCheckoutUrl ? 'Whop Linked' : 'Set Whop URL'}
+                        </button>
                         <button
                           onClick={() => onNavigate('product-detail', { slug: p.slug })}
                           className="text-brand-600 hover:text-brand-800 font-semibold"
@@ -941,6 +1021,132 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onNaviga
               </Button>
               <Button type="submit" variant="primary">
                 Create Coupon
+              </Button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {/* Modal: Whop Redirect Configuration */}
+      {editingWhopProduct && (
+        <Modal
+          isOpen={Boolean(editingWhopProduct)}
+          onClose={() => setEditingWhopProduct(null)}
+          title={`Whop Checkout Redirect: ${editingWhopProduct.title}`}
+          description="Attach a live Whop Checkout URL or Plan ID (leave blank to use Whop API / Sandbox redirect)"
+        >
+          <form onSubmit={handleSaveWhopConfig} className="space-y-4">
+            <Input
+              label="Whop Checkout Redirect URL"
+              type="url"
+              value={whopCheckoutUrlInput}
+              onChange={(e) => setWhopCheckoutUrlInput(e.target.value)}
+              placeholder="https://whop.com/checkout/plan_..."
+              helperText="Customers will be redirected here on checkout and returned to ApexStore confirmation."
+            />
+            <Input
+              label="Whop Plan ID (Optional, for Checkout Configurations API)"
+              value={whopPlanIdInput}
+              onChange={(e) => setWhopPlanIdInput(e.target.value)}
+              placeholder="plan_xxxxxxxxxxxxx"
+            />
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <Button type="button" variant="outline" onClick={() => setEditingWhopProduct(null)}>
+                Cancel
+              </Button>
+              <Button type="submit" variant="primary">
+                Save Whop Redirect
+              </Button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {/* Modal: Create Product */}
+      {isNewProductOpen && (
+        <Modal
+          isOpen={isNewProductOpen}
+          onClose={() => setIsNewProductOpen(false)}
+          title="Add New Digital or Store Product"
+          description="Create a Whop-ToS-compliant product with optional external Whop checkout URL"
+        >
+          <form onSubmit={handleCreateProduct} className="space-y-3">
+            <Input
+              label="Product Title"
+              required
+              value={newProdTitle}
+              onChange={(e) => {
+                setNewProdTitle(e.target.value);
+                setNewProdSlug(
+                  e.target.value
+                    .toLowerCase()
+                    .replace(/[^a-z0-9]+/g, '-')
+                    .replace(/(^-|-$)/g, '')
+                );
+              }}
+              placeholder="e.g. Next.js SaaS Starter Kit"
+            />
+            <Input
+              label="URL Slug"
+              required
+              value={newProdSlug}
+              onChange={(e) => setNewProdSlug(e.target.value)}
+            />
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="text-xs font-semibold text-slate-700 block mb-1">Format</label>
+                <select
+                  value={newProdType}
+                  onChange={(e) => setNewProdType(e.target.value as any)}
+                  className="w-full h-10 px-3 bg-white border border-slate-300 rounded-lg text-sm"
+                >
+                  <option value="DIGITAL">DIGITAL</option>
+                  <option value="SUBSCRIPTION">SUBSCRIPTION</option>
+                  <option value="PHYSICAL">PHYSICAL</option>
+                </select>
+              </div>
+              <Input
+                label="Price (₹)"
+                type="number"
+                required
+                value={newProdPrice}
+                onChange={(e) => setNewProdPrice(e.target.value)}
+              />
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-slate-700 block mb-1">Category</label>
+              <select
+                value={newProdCategoryId}
+                onChange={(e) => setNewProdCategoryId(e.target.value)}
+                className="w-full h-10 px-3 bg-white border border-slate-300 rounded-lg text-sm"
+              >
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <Input
+              label="Description"
+              required
+              value={newProdDesc}
+              onChange={(e) => setNewProdDesc(e.target.value)}
+              placeholder="Clear deliverables and license scope (no lifetime or ROI claims)"
+            />
+            <Input
+              label="Whop Checkout URL (Optional)"
+              type="url"
+              value={newProdWhopUrl}
+              onChange={(e) => setNewProdWhopUrl(e.target.value)}
+              placeholder="https://whop.com/checkout/plan_..."
+            />
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <Button type="button" variant="outline" onClick={() => setIsNewProductOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" variant="primary">
+                Create Product
               </Button>
             </div>
           </form>

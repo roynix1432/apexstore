@@ -170,6 +170,8 @@ model Product {
   specifications   Json?
   returnPolicy     String?
   deliveryInfo     String?
+  whopPlanId       String?
+  whopCheckoutUrl  String?
   viewsCount       Int              @default(0)
   salesCount       Int              @default(0)
   ratingAvg        Float            @default(0)
@@ -216,6 +218,8 @@ model ProductVariant {
   attributes     Json
   isDefault      Boolean     @default(false)
   image          String?
+  whopPlanId     String?
+  whopCheckoutUrl String?
   inventory      Inventory?
   cartItems      CartItem[]
   orderItems     OrderItem[]
@@ -358,6 +362,7 @@ model Payment {
   currency       String        @default("INR")
   status         PaymentStatus @default(PENDING)
   paymentMethod  String?
+  checkoutUrl    String?
   rawResponse    Json?
   refunds        Refund[]
   createdAt      DateTime      @default(now())

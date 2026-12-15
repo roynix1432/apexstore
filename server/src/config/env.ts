@@ -12,5 +12,11 @@ export const env = {
   CLIENT_URL: process.env.CLIENT_URL || 'http://localhost:5173',
   RAZORPAY_KEY_ID: process.env.RAZORPAY_KEY_ID || 'rzp_test_ApexStore2026',
   RAZORPAY_KEY_SECRET: process.env.RAZORPAY_KEY_SECRET || 'test_secret_apex_key_998877',
+  WHOP_API_KEY: process.env.WHOP_API_KEY || '',
+  WHOP_COMPANY_ID: process.env.WHOP_COMPANY_ID || '',
+  WHOP_WEBHOOK_SECRET: process.env.WHOP_WEBHOOK_SECRET || 'whsec_apexstore_whop_dev_2026',
+  WHOP_CHECKOUT_SANDBOX: process.env.WHOP_CHECKOUT_SANDBOX !== 'false',
+  WHOP_CURRENCY: process.env.WHOP_CURRENCY || 'usd',
+  WHOP_INR_PER_USD: parseFloat(process.env.WHOP_INR_PER_USD || '85'),
   UPLOAD_DIR: process.env.UPLOAD_DIR || path.resolve(__dirname, '../../uploads'),
 };

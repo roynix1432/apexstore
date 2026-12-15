@@ -1,10 +1,26 @@
 import { PrismaClient, Role, ProductType, ProductStatus, OrderStatus, PaymentStatus, CouponType, AddressType } from '@prisma/client';
 import bcrypt from 'bcryptjs';
+import fs from 'fs';
+import path from 'path';
+import { WHOP_COMPLIANT_DIGITAL_PRODUCTS } from './whopDigitalCatalog';
 
 const prisma = new PrismaClient();
 
+function loadVaultManifest(): Record<string, { bytes: number; human: string }> {
+  try {
+    const manifestPath = path.resolve(__dirname, '../uploads/digital-vault/manifest.json');
+    if (fs.existsSync(manifestPath)) {
+      return JSON.parse(fs.readFileSync(manifestPath, 'utf-8'));
+    }
+  } catch (err) {
+    console.warn('Could not read digital-vault manifest.json:', err);
+  }
+  return {};
+}
+
 async function main() {
   console.log('🌱 Starting comprehensive database seed for ApexStore...');
+  const vaultManifest = loadVaultManifest();
 
   // 1. Clean existing data in reverse order of dependencies
   await prisma.auditLog.deleteMany();
@@ -438,7 +454,7 @@ async function main() {
     data: {
       title: 'Apex Design System & Component Studio Pro',
       slug: 'apex-design-system-component-studio-pro',
-      description: 'The definitive enterprise design kit containing 1,200+ Figma components, tokens, auto-layout variables, and full production React + Tailwind CSS code equivalents. Includes lifetime updates and access to our private GitHub repository.',
+      description: 'The definitive enterprise design kit containing 1,200+ Figma components, tokens, auto-layout variables, and full production React + Tailwind CSS code equivalents. Includes 12 months of version updates and access to our private GitHub repository.',
       shortDescription: '1,200+ Figma components, WCAG AA accessible React + Tailwind tokens, dark mode presets, and instant download.',
       productType: ProductType.DIGITAL,
       status: ProductStatus.PUBLISHED,
@@ -453,9 +469,9 @@ async function main() {
       specifications: {
         "Figma Files": "Components.fig, Tokens.fig, Wireframes.fig",
         "Code Package": "React 18/19, TypeScript, Tailwind CSS v3/v4",
-        "License": "Commercial license for unlimited personal and client projects",
-        "File Size": "184 MB archive (Instant download upon payment)",
-        "Updates": "Free lifetime access to minor and major version upgrades"
+        "License": "Commercial license for personal and client projects",
+        "File Size": vaultManifest['apex-design-system-v2.4.zip']?.human || "1.3 KB archive",
+        "Updates": "12 months of minor and major version upgrades"
       },
       returnPolicy: 'Instant digital delivery. Non-refundable once downloaded.',
       deliveryInfo: 'Instant digital access via customer dashboard and authenticated secure token link.',
@@ -494,7 +510,7 @@ async function main() {
           {
             title: 'Apex-Design-System-v2.4-Production.zip',
             fileUrl: '/digital-vault/apex-design-system-v2.4.zip',
-            fileSize: '184.2 MB',
+            fileSize: vaultManifest['apex-design-system-v2.4.zip']?.human || '1.3 KB',
             fileType: 'application/zip',
             version: '2.4.0',
             maxDownloads: 10,
@@ -556,7 +572,7 @@ async function main() {
           {
             title: 'saas-starter-monorepo-master.tar.gz',
             fileUrl: '/digital-vault/saas-starter-monorepo-master.tar.gz',
-            fileSize: '42.8 MB',
+            fileSize: vaultManifest['saas-starter-monorepo-master.tar.gz']?.human || '1 KB',
             fileType: 'application/gzip',
             version: '3.1.0',
             maxDownloads: 5,
@@ -736,7 +752,65 @@ async function main() {
     }
   });
 
-  console.log('🛍️ Seeded rich multi-category products with variants and files.');
+  // Products 9-28: 20 Whop-ToS-Compliant Genuine Digital & Subscription Products
+  for (const spec of WHOP_COMPLIANT_DIGITAL_PRODUCTS) {
+    const fileSize = vaultManifest[spec.file.fileName]?.human || '1.5 KB';
+    await prisma.product.create({
+      data: {
+        title: spec.title,
+        slug: spec.slug,
+        description: spec.description,
+        shortDescription: spec.shortDescription,
+        productType: spec.productType,
+        status: ProductStatus.PUBLISHED,
+        basePrice: spec.basePrice,
+        compareAtPrice: spec.compareAtPrice,
+        isFeatured: spec.isFeatured,
+        isTrending: spec.isTrending,
+        categoryId: catMap.get(spec.categorySlug)!,
+        brandId: brandMap.get(spec.brandSlug)!,
+        sku: spec.sku,
+        tags: spec.tags,
+        specifications: spec.specifications,
+        returnPolicy: spec.returnPolicy,
+        deliveryInfo: spec.deliveryInfo,
+        ratingAvg: spec.ratingAvg,
+        ratingCount: spec.ratingCount,
+        images: {
+          create: [
+            { url: spec.imageUrl, isThumbnail: true, altText: spec.title },
+          ],
+        },
+        variants: {
+          create: spec.variants.map((v) => ({
+            title: v.title,
+            sku: v.sku,
+            price: v.price,
+            compareAtPrice: v.compareAtPrice,
+            attributes: v.attributes,
+            isDefault: v.isDefault,
+            inventory: { create: { quantity: 99999, trackInventory: false } },
+          })),
+        },
+        files: {
+          create: [
+            {
+              title: spec.file.title,
+              fileUrl: `/digital-vault/${spec.file.fileName}`,
+              fileSize,
+              fileType: spec.file.fileType,
+              version: spec.file.version,
+              maxDownloads: spec.file.maxDownloads,
+              downloadExpiryHours: spec.file.downloadExpiryHours,
+              isProtected: true,
+            },
+          ],
+        },
+      },
+    });
+  }
+
+  console.log('🛍️ Seeded rich multi-category products + 20 Whop-ToS digital products.');
 
   // 7. Seed Reviews
   await prisma.review.createMany({

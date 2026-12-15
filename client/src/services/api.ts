@@ -87,6 +87,22 @@ export const paymentApi = {
     razorpay_signature?: string;
     isDevTestMode?: boolean;
   }) => api.post('/payments/razorpay/verify', data),
+  whopCreateCheckout: (orderId: string) =>
+    api.post('/payments/whop/create-checkout', { orderId }),
+  whopDirectCheckout: (data: {
+    productId: string;
+    variantId?: string | null;
+    quantity?: number;
+    customerName?: string;
+    customerEmail?: string;
+    customerPhone?: string;
+  }) => api.post('/payments/whop/direct-checkout', data),
+  whopConfirmReturn: (data: {
+    orderId: string;
+    paymentId?: string;
+    status: 'succeeded' | 'failed' | 'canceled';
+    sig?: string;
+  }) => api.post('/payments/whop/confirm-return', data),
 };
 
 // Digital Delivery API

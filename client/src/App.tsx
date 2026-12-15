@@ -15,15 +15,54 @@ import { ShopPage } from './pages/ShopPage';
 import { ProductDetailPage } from './pages/ProductDetailPage';
 import { CartPage } from './pages/CartPage';
 import { CheckoutPage } from './pages/CheckoutPage';
+import { WhopCheckoutPage } from './pages/WhopCheckoutPage';
 import { OrderConfirmationPage } from './pages/OrderConfirmationPage';
 import { AccountPage } from './pages/AccountPage';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
 
+function parseLocationRoute(): { page: string; params: Record<string, string> } {
+  const url = new URL(window.location.href);
+  const urlParams = url.searchParams;
+  const params: Record<string, string> = {};
+  urlParams.forEach((v, k) => {
+    if (k !== 'view') params[k] = v;
+  });
+
+  const viewParam = urlParams.get('view');
+  if (viewParam) {
+    return { page: viewParam, params };
+  }
+
+  const pathname = url.pathname.replace(/\/+$/, '') || '/';
+  if (pathname === '/') return { page: 'home', params };
+  if (pathname.startsWith('/product/')) {
+    return { page: 'product-detail', params: { ...params, slug: pathname.slice('/product/'.length) } };
+  }
+  const cleanSegment = pathname.slice(1);
+  const knownPages = new Set([
+    'shop',
+    'cart',
+    'checkout',
+    'whop-checkout',
+    'order-confirmation',
+    'account',
+    'login',
+    'register',
+    'admin',
+  ]);
+  if (knownPages.has(cleanSegment)) {
+    return { page: cleanSegment, params };
+  }
+
+  return { page: 'home', params };
+}
+
 export function AppContent() {
-  const [currentPage, setCurrentPage] = useState<string>('home');
-  const [navParams, setNavParams] = useState<Record<string, string>>({});
+  const initialRoute = parseLocationRoute();
+  const [currentPage, setCurrentPage] = useState<string>(initialRoute.page);
+  const [navParams, setNavParams] = useState<Record<string, string>>(initialRoute.params);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
 
   // Sync with browser history and back/forward buttons
@@ -32,29 +71,25 @@ export function AppContent() {
     setNavParams(params);
     window.scrollTo({ top: 0, behavior: 'smooth' });
 
-    // Update query params in url cleanly without page reload
-    const url = new URL(window.location.href);
+    const url = new URL(window.location.origin);
     url.searchParams.set('view', page);
     Object.entries(params).forEach(([k, v]) => {
-      url.searchParams.set(k, v);
+      if (v !== undefined && v !== '') {
+        url.searchParams.set(k, v);
+      }
     });
     window.history.pushState({ page, params }, '', url.toString());
   };
 
   useEffect(() => {
     const handlePopState = (event: PopStateEvent) => {
-      if (event.state) {
-        setCurrentPage(event.state.page || 'home');
+      if (event.state?.page) {
+        setCurrentPage(event.state.page);
         setNavParams(event.state.params || {});
       } else {
-        const urlParams = new URLSearchParams(window.location.search);
-        const view = urlParams.get('view') || 'home';
-        const params: Record<string, string> = {};
-        urlParams.forEach((v, k) => {
-          if (k !== 'view') params[k] = v;
-        });
-        setCurrentPage(view);
-        setNavParams(params);
+        const parsed = parseLocationRoute();
+        setCurrentPage(parsed.page);
+        setNavParams(parsed.params);
       }
     };
 
@@ -90,9 +125,12 @@ export function AppContent() {
           <ProductDetailPage slug={navParams.slug || ''} onNavigate={navigate} />
         )}
         {currentPage === 'cart' && <CartPage onNavigate={navigate} />}
-        {currentPage === 'checkout' && <CheckoutPage onNavigate={navigate} />}
+        {currentPage === 'checkout' && <CheckoutPage initialParams={navParams} onNavigate={navigate} />}
+        {currentPage === 'whop-checkout' && (
+          <WhopCheckoutPage params={navParams} onNavigate={navigate} />
+        )}
         {currentPage === 'order-confirmation' && (
-          <OrderConfirmationPage orderId={navParams.orderId || ''} onNavigate={navigate} />
+          <OrderConfirmationPage orderId={navParams.orderId || ''} params={navParams} onNavigate={navigate} />
         )}
         {currentPage === 'account' && (
           <AccountPage initialTab={navParams.tab || 'orders'} onNavigate={navigate} />

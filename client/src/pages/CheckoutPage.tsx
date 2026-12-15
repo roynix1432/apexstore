@@ -14,14 +14,17 @@ import {
   Lock,
   Building,
   Smartphone,
+  ExternalLink,
+  AlertCircle,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 
 interface CheckoutPageProps {
+  initialParams?: Record<string, string>;
   onNavigate: (page: string, params?: Record<string, string>) => void;
 }
 
-export const CheckoutPage: React.FC<CheckoutPageProps> = ({ onNavigate }) => {
+export const CheckoutPage: React.FC<CheckoutPageProps> = ({ initialParams = {}, onNavigate }) => {
   const { cart, refreshCart } = useCart();
   const { user } = useAuth();
   const { showToast } = useToast();
@@ -44,8 +47,20 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ onNavigate }) => {
   const [country, setCountry] = useState(defaultAddress?.country || 'India');
 
   // Payment Selection
-  const [paymentMethod, setPaymentMethod] = useState<'UPI' | 'CARD' | 'NETBANKING' | 'DEV_SANDBOX'>('UPI');
+  const [paymentMethod, setPaymentMethod] = useState<'WHOP' | 'UPI' | 'CARD' | 'NETBANKING' | 'DEV_SANDBOX'>(
+    initialParams.method === 'WHOP' || initialParams.provider === 'whop' ? 'WHOP' : 'WHOP'
+  );
   const [isProcessing, setIsProcessing] = useState(false);
+  const [canceledNotice, setCanceledNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (initialParams.status === 'canceled' && initialParams.orderId) {
+      setCanceledNotice('Your Whop checkout was canceled. You can review your bag or try another payment method.');
+      paymentApi
+        .whopConfirmReturn({ orderId: initialParams.orderId, status: 'canceled' })
+        .catch(() => {});
+    }
+  }, [initialParams.status, initialParams.orderId]);
 
   useEffect(() => {
     if (user) {
@@ -89,7 +104,12 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ onNavigate }) => {
         customerName: customerName.trim(),
         customerEmail: customerEmail.trim(),
         customerPhone: customerPhone.trim(),
-        paymentProvider: paymentMethod === 'DEV_SANDBOX' ? 'SANDBOX' : 'RAZORPAY',
+        paymentProvider:
+          paymentMethod === 'WHOP'
+            ? 'WHOP'
+            : paymentMethod === 'DEV_SANDBOX'
+            ? 'SANDBOX'
+            : 'RAZORPAY',
         paymentMethod,
         couponCode: cart.couponCode || null,
       };
@@ -114,8 +134,19 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ onNavigate }) => {
 
       const createdOrder = orderRes.data.data.order;
 
-      // 2. Initiate Payment Capture
-      // If dev sandbox mode is chosen: verify immediately
+      // 2A. Whop Hosted Checkout Redirect Flow
+      if (paymentMethod === 'WHOP') {
+        const whopRes = await paymentApi.whopCreateCheckout(createdOrder.id);
+        if (!whopRes.data.success || !whopRes.data.data?.redirectUrl) {
+          throw new Error(whopRes.data.message || 'Could not initialize Whop checkout redirect');
+        }
+        await refreshCart();
+        showToast('Redirecting to Whop checkout...');
+        window.location.assign(whopRes.data.data.redirectUrl);
+        return;
+      }
+
+      // 2B. Razorpay / Sandbox Test Verification Flow
       if (paymentMethod === 'DEV_SANDBOX' || paymentMethod === 'UPI' || paymentMethod === 'CARD' || paymentMethod === 'NETBANKING') {
         const verifyRes = await paymentApi.verifyPayment({
           orderId: createdOrder.id,
@@ -154,6 +185,13 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ onNavigate }) => {
           Complete your customer information and select your payment method.
         </p>
       </div>
+
+      {canceledNotice && (
+        <div className="mb-6 p-4 rounded-xl bg-amber-50 border border-amber-200 flex items-center gap-3 text-xs text-amber-900">
+          <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+          <span>{canceledNotice}</span>
+        </div>
+      )}
 
       <form onSubmit={handleSubmitOrder} className="grid grid-cols-1 lg:grid-cols-3 gap-10 items-start">
         {/* Left 2 Cols: Form Sections */}
@@ -305,6 +343,35 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ onNavigate }) => {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {/* Whop Checkout Redirect */}
+              <label
+                className={`p-4 rounded-xl border flex flex-col justify-between cursor-pointer transition-all sm:col-span-2 ${
+                  paymentMethod === 'WHOP'
+                    ? 'border-orange-500 bg-orange-50/40 ring-1 ring-orange-500'
+                    : 'border-slate-200 hover:border-slate-300'
+                }`}
+              >
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                    <ExternalLink className="w-4 h-4 text-orange-600" />
+                    Whop Hosted Checkout (Redirect)
+                    <span className="text-[10px] font-bold bg-orange-100 text-orange-700 px-1.5 py-0.5 rounded">
+                      WHOP TOS VERIFIED
+                    </span>
+                  </span>
+                  <input
+                    type="radio"
+                    name="paymentMethod"
+                    checked={paymentMethod === 'WHOP'}
+                    onChange={() => setPaymentMethod('WHOP')}
+                    className="text-orange-600"
+                  />
+                </div>
+                <p className="text-[11px] text-slate-600">
+                  Redirects securely to Whop checkout and returns to your ApexStore Order Confirmation &amp; Digital Vault.
+                </p>
+              </label>
+
               {/* UPI */}
               <label
                 className={`p-4 rounded-xl border flex flex-col justify-between cursor-pointer transition-all ${
@@ -472,7 +539,11 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ onNavigate }) => {
 
             <div className="flex items-center justify-center gap-1.5 text-[11px] text-slate-400 text-center pt-2">
               <ShieldCheck className="w-4 h-4 text-emerald-500" />
-              <span>Razorpay Verified Payment Gateway</span>
+              <span>
+                {paymentMethod === 'WHOP'
+                  ? 'Whop Redirect Checkout + HMAC Return Verification'
+                  : 'Razorpay Verified Payment Gateway'}
+              </span>
             </div>
           </div>
         </div>

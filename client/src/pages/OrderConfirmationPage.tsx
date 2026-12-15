@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { orderApi } from '../services/api';
+import { orderApi, paymentApi } from '../services/api';
 import { Button } from '../components/ui/Button';
 import {
   CheckCircle2,
@@ -9,31 +9,74 @@ import {
   Truck,
   ArrowRight,
   ShieldCheck,
-  ExternalLink,
+  AlertCircle,
 } from 'lucide-react';
+import confetti from 'canvas-confetti';
 
 interface OrderConfirmationPageProps {
   orderId: string;
+  params?: Record<string, string>;
   onNavigate: (page: string, params?: Record<string, string>) => void;
 }
 
-export const OrderConfirmationPage: React.FC<OrderConfirmationPageProps> = ({ orderId, onNavigate }) => {
+export const OrderConfirmationPage: React.FC<OrderConfirmationPageProps> = ({
+  orderId,
+  params = {},
+  onNavigate,
+}) => {
   const [order, setOrder] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [returnError, setReturnError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (orderId) {
-      orderApi
-        .getById(orderId)
-        .then((res) => {
-          if (res.data.success) {
-            setOrder(res.data.data);
+    async function confirmAndLoadOrder() {
+      if (!orderId) {
+        setIsLoading(false);
+        return;
+      }
+
+      setIsLoading(true);
+      setReturnError(null);
+
+      try {
+        if (params.provider === 'whop' && params.status) {
+          const status = params.status as 'succeeded' | 'failed' | 'canceled';
+          if (status !== 'succeeded') {
+            await paymentApi.whopConfirmReturn({
+              orderId,
+              paymentId: params.payment,
+              status,
+            });
+            setReturnError('Your Whop checkout was canceled or did not succeed.');
+            setIsLoading(false);
+            return;
           }
-        })
-        .catch((err) => console.error(err))
-        .finally(() => setIsLoading(false));
+
+          await paymentApi.whopConfirmReturn({
+            orderId,
+            paymentId: params.payment,
+            status: 'succeeded',
+            sig: params.sig,
+          });
+          try {
+            confetti({ particleCount: 90, spread: 70, origin: { y: 0.6 } });
+          } catch {}
+        }
+
+        const res = await orderApi.getById(orderId);
+        if (res.data.success) {
+          setOrder(res.data.data);
+        }
+      } catch (err: any) {
+        console.error(err);
+        setReturnError(err.response?.data?.message || 'Could not verify payment redirect.');
+      } finally {
+        setIsLoading(false);
+      }
     }
-  }, [orderId]);
+
+    confirmAndLoadOrder();
+  }, [orderId, params.provider, params.status, params.payment, params.sig]);
 
   if (isLoading) {
     return (
@@ -44,14 +87,26 @@ export const OrderConfirmationPage: React.FC<OrderConfirmationPageProps> = ({ or
     );
   }
 
-  if (!order) {
+  if (returnError || !order) {
     return (
-      <div className="max-w-xl mx-auto px-4 py-20 text-center">
-        <h2 className="text-xl font-bold text-slate-900 mb-2">Order Receipt Unavailable</h2>
-        <p className="text-xs text-slate-500 mb-6">Could not load the requested order details.</p>
-        <Button variant="primary" onClick={() => onNavigate('home')}>
-          Return to Store
-        </Button>
+      <div className="max-w-xl mx-auto px-4 py-20 text-center space-y-4">
+        <div className="w-12 h-12 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
+          <AlertCircle className="w-6 h-6" />
+        </div>
+        <h2 className="text-xl font-bold text-slate-900">
+          {returnError ? 'Payment Redirect Not Completed' : 'Order Receipt Unavailable'}
+        </h2>
+        <p className="text-xs text-slate-500">
+          {returnError || 'Could not load the requested order details.'}
+        </p>
+        <div className="flex justify-center gap-3 pt-2">
+          <Button variant="secondary" onClick={() => onNavigate('shop')}>
+            Browse Catalog
+          </Button>
+          <Button variant="primary" onClick={() => onNavigate('home')}>
+            Return to Store
+          </Button>
+        </div>
       </div>
     );
   }
@@ -119,6 +174,10 @@ export const OrderConfirmationPage: React.FC<OrderConfirmationPageProps> = ({ or
           <div className="space-y-4">
             {digitalItems.map((item: any) => {
               const license = item.digitalLicense;
+              const itemDownload =
+                order.downloadPermissions?.find(
+                  (perm: any) => perm.productFile?.productId === item.productId
+                ) || order.downloadPermissions?.[0];
               return (
                 <div
                   key={item.id}
@@ -127,19 +186,22 @@ export const OrderConfirmationPage: React.FC<OrderConfirmationPageProps> = ({ or
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div>
                       <h3 className="text-sm font-bold text-slate-900">{item.title}</h3>
-                      <p className="text-xs text-slate-500">Version: 2.4 Production Release</p>
+                      <p className="text-xs text-slate-500">
+                        Version: {itemDownload?.productFile?.version || '1.0.0'} •{' '}
+                        {itemDownload?.productFile?.title || 'Verified Digital Package'}
+                      </p>
                     </div>
 
-                    {/* Download button using token */}
-                    {order.downloadPermissions && order.downloadPermissions.length > 0 && (
+                    {/* Download button matching this item's product file token */}
+                    {itemDownload && (
                       <a
-                        href={`/api/digital/download/${order.downloadPermissions[0].token}`}
+                        href={`/api/digital/download/${itemDownload.token}`}
                         target="_blank"
                         rel="noreferrer"
                         className="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow-sm transition-colors"
                       >
                         <Download className="w-3.5 h-3.5" />
-                        <span>Download Asset (.ZIP)</span>
+                        <span>Download Package</span>
                       </a>
                     )}
                   </div>
