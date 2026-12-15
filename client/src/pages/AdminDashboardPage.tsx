@@ -86,7 +86,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onNaviga
         await Promise.all([
           adminApi.getMetrics(),
           adminApi.getOrders({ limit: 50 }),
-          productApi.getProducts({ limit: 50 }),
+          productApi.getProducts({ limit: 200 }),
           categoryApi.getAllAdmin(),
           adminApi.getCoupons(),
           adminApi.getCustomers(),

@@ -70,7 +70,7 @@ export async function getProducts(req: Request, res: Response, next: NextFunctio
     } = req.query;
 
     const pageNum = Math.max(1, parseInt(page as string, 10));
-    const pageSize = Math.min(50, Math.max(1, parseInt(limit as string, 10)));
+    const pageSize = Math.min(200, Math.max(1, parseInt(limit as string, 10)));
     const skip = (pageNum - 1) * pageSize;
 
     const where: Prisma.ProductWhereInput = {
@@ -215,7 +215,7 @@ export async function getFeaturedProducts(req: Request, res: Response, next: Nex
           files: { select: { id: true, title: true, version: true, fileSize: true } },
           variants: true,
         },
-        take: 4,
+        take: 8,
       }),
     ]);
 

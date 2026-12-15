@@ -94,17 +94,17 @@ describe('ApexStore Core E-Commerce API Endpoints', () => {
     expect(res.body.data.metrics).toHaveProperty('totalOrders');
   });
 
-  test('Digital Catalog: At least 20 genuine Whop-ToS digital/subscription products seeded', async () => {
+  test('Digital Catalog: At least 70 genuine Whop-ToS digital/subscription products seeded', async () => {
     const [digitalRes, subRes] = await Promise.all([
-      request(app).get('/api/products?productType=DIGITAL&limit=50'),
-      request(app).get('/api/products?productType=SUBSCRIPTION&limit=50'),
+      request(app).get('/api/products?productType=DIGITAL&limit=200'),
+      request(app).get('/api/products?productType=SUBSCRIPTION&limit=200'),
     ]);
     expect(digitalRes.status).toBe(200);
     expect(subRes.status).toBe(200);
 
     const totalDigitalAndSub =
       digitalRes.body.data.pagination.total + subRes.body.data.pagination.total;
-    expect(totalDigitalAndSub).toBeGreaterThanOrEqual(20);
+    expect(totalDigitalAndSub).toBeGreaterThanOrEqual(70);
   });
 
   test('Whop Redirect Flow: Direct checkout, signed return verification, and genuine ZIP download', async () => {

@@ -120,9 +120,9 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
 
             <div className="flex flex-wrap items-center gap-3.5 pt-2">
               <Button
-                variant="primary"
+                variant="inverted"
                 size="lg"
-                className="bg-white text-slate-900 hover:bg-slate-100 shadow-lg"
+                className="font-semibold"
                 onClick={() => onNavigate('shop')}
                 rightIcon={<ArrowRight className="w-4 h-4" />}
               >

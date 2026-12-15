@@ -1,4 +1,5 @@
 import { ProductType } from '@prisma/client';
+import { ADDITIONAL_50_WHOP_DIGITAL_PRODUCTS } from './whopDigitalCatalogExtended';
 
 export interface DigitalProductSeedSpec {
   title: string;
@@ -38,7 +39,7 @@ export interface DigitalProductSeedSpec {
   };
 }
 
-export const WHOP_COMPLIANT_DIGITAL_PRODUCTS: DigitalProductSeedSpec[] = [
+const CORE_20_WHOP_DIGITAL_PRODUCTS: DigitalProductSeedSpec[] = [
   {
     title: 'Bento & Analytics Dashboard UI Kit',
     slug: 'bento-analytics-dashboard-ui-kit',
@@ -611,4 +612,9 @@ export const WHOP_COMPLIANT_DIGITAL_PRODUCTS: DigitalProductSeedSpec[] = [
     ],
     file: { title: 'dev-architecture-community-pass-v1.0.zip', fileName: 'dev-architecture-community-pass-v1.0.zip', fileType: 'application/zip', version: '1.0.0', maxDownloads: 10, downloadExpiryHours: 720 },
   },
+];
+
+export const WHOP_COMPLIANT_DIGITAL_PRODUCTS: DigitalProductSeedSpec[] = [
+  ...CORE_20_WHOP_DIGITAL_PRODUCTS,
+  ...ADDITIONAL_50_WHOP_DIGITAL_PRODUCTS,
 ];
