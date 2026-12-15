@@ -124,7 +124,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onNaviga
         <p className="text-xs text-slate-500 mb-6">
           Administrator privileges are required to access this console.
         </p>
-        <Button variant="primary" onClick={() => onNavigate('login')}>
+        <Button variant="primary" onClick={() => onNavigate('login', { redirect: 'admin' })}>
           Sign In as Administrator
         </Button>
       </div>

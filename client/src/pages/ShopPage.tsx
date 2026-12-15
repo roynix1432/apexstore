@@ -144,12 +144,12 @@ export const ShopPage: React.FC<ShopPageProps> = ({ initialParams = {}, onNaviga
             : 'All Departments & Catalog'
         }
         description={`Explore verified products in ${selectedCategory || 'all departments'}. Compare prices, specifications, and verified customer reviews on ApexStore.`}
-        canonicalUrl={`https://apexstore.com/shop${selectedCategory ? `?category=${selectedCategory}` : ''}`}
+        canonicalUrl={`${typeof window !== 'undefined' ? window.location.origin : 'https://apexstorehyd.netlify.app'}/shop${selectedCategory ? `?category=${selectedCategory}` : ''}`}
         jsonLd={{
           '@context': 'https://schema.org',
           '@type': 'CollectionPage',
           name: selectedCategory || 'Store Catalog',
-          url: `https://apexstore.com/shop${selectedCategory ? `?category=${selectedCategory}` : ''}`,
+          url: `${typeof window !== 'undefined' ? window.location.origin : 'https://apexstorehyd.netlify.app'}/shop${selectedCategory ? `?category=${selectedCategory}` : ''}`,
           description: 'Catalog listing of physical electronics, apparel, and digital software products.',
         }}
       />

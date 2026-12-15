@@ -73,20 +73,23 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
     }
   };
 
+  const siteOrigin =
+    typeof window !== 'undefined' ? window.location.origin : 'https://apexstorehyd.netlify.app';
+
   return (
     <div className="space-y-16 sm:space-y-24 pb-16">
       <SEOHead
         title="Universal Commerce & Software Standard"
         description="Shop flagship consumer electronics, designer apparel, architectural home decor, and instant digital assets & developer tools in one unified universal store."
-        canonicalUrl="https://apexstore.com/"
+        canonicalUrl={`${siteOrigin}/`}
         jsonLd={{
           '@context': 'https://schema.org',
           '@type': 'WebSite',
           'name': 'ApexStore Universal',
-          'url': 'https://apexstore.com/',
+          'url': `${siteOrigin}/`,
           'potentialAction': {
             '@type': 'SearchAction',
-            'target': 'https://apexstore.com/shop?search={search_term_string}',
+            'target': `${siteOrigin}/shop?search={search_term_string}`,
             'query-input': 'required name=search_term_string',
           },
         }}

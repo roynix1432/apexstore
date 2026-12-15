@@ -1,4 +1,4 @@
-import { PrismaClient, Role, ProductType, ProductStatus, OrderStatus, PaymentStatus, CouponType, AddressType } from '@prisma/client';
+import { PrismaClient, Role, ProductType, ProductStatus, CouponType, AddressType } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import fs from 'fs';
 import path from 'path';
@@ -69,12 +69,14 @@ async function main() {
   });
 
   // 3. Seed Users
-  const passwordHash = await bcrypt.hash('Admin@123', 10);
+  const adminEmail = process.env.SEED_ADMIN_EMAIL || 'admin@apexstore.com';
+  const adminPassword = process.env.SEED_ADMIN_PASSWORD || 'Admin@123';
+  const passwordHash = await bcrypt.hash(adminPassword, 10);
   const customerPasswordHash = await bcrypt.hash('Customer@123', 10);
 
   const adminUser = await prisma.user.create({
     data: {
-      email: 'admin@apexstore.com',
+      email: adminEmail,
       passwordHash,
       firstName: 'Apex',
       lastName: 'Administrator',
@@ -884,153 +886,7 @@ async function main() {
   });
 
   console.log('🎟️ Seeded promotional coupons.');
-
-  // 9. Seed Completed Past Orders for Demo Customer (One Physical, One Digital)
-  // Order 1: Completed Digital Purchase with verified license and download permission
-  const digitalVariant = await prisma.productVariant.findFirst({ where: { productId: apexUiKit.id, isDefault: true } });
-  const digitalFile = await prisma.productFile.findFirst({ where: { productId: apexUiKit.id } });
-
-  const pastDigitalOrder = await prisma.order.create({
-    data: {
-      orderNumber: 'APX-2026-DIG-901',
-      userId: demoCustomer.id,
-      customerEmail: demoCustomer.email,
-      customerName: `${demoCustomer.firstName} ${demoCustomer.lastName}`,
-      customerPhone: '+91 98765 11223',
-      status: OrderStatus.DELIVERED,
-      paymentStatus: PaymentStatus.CAPTURED,
-      subtotal: 4999,
-      discountAmount: 500,
-      taxAmount: 809.82,
-      shippingAmount: 0,
-      totalAmount: 5308.82,
-      currency: 'INR',
-      isDigitalOnly: true,
-      items: {
-        create: [
-          {
-            productId: apexUiKit.id,
-            variantId: digitalVariant?.id,
-            title: apexUiKit.title,
-            variantTitle: digitalVariant?.title,
-            sku: digitalVariant?.sku || 'DIG-APEX-01',
-            price: 4999,
-            quantity: 1,
-            total: 4999,
-            isDigital: true
-          }
-        ]
-      },
-      payments: {
-        create: {
-          provider: 'RAZORPAY',
-          paymentOrderId: 'order_test_9876543210',
-          transactionId: 'pay_test_trans_11223344',
-          signature: 'verified_mock_signature_apex_digital',
-          amount: 5308.82,
-          currency: 'INR',
-          status: PaymentStatus.CAPTURED,
-          paymentMethod: 'UPI'
-        }
-      }
-    },
-    include: { items: true }
-  });
-
-  // Create Digital License for the order item
-  if (pastDigitalOrder.items[0]) {
-    await prisma.digitalLicense.create({
-      data: {
-        orderId: pastDigitalOrder.id,
-        orderItemId: pastDigitalOrder.items[0].id,
-        userId: demoCustomer.id,
-        productId: apexUiKit.id,
-        licenseKey: 'APEX-PRO-DS-9821-X4K9-2026',
-        activationLimit: 3,
-        activationsCount: 1,
-        status: 'ACTIVE'
-      }
-    });
-
-    if (digitalFile) {
-      await prisma.downloadPermission.create({
-        data: {
-          orderId: pastDigitalOrder.id,
-          userId: demoCustomer.id,
-          productFileId: digitalFile.id,
-          token: 'sec-tok-9a8b7c6d5e4f3a2b1c0d-apex-ds',
-          downloadsCount: 1,
-          maxDownloads: 10,
-          expiresAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000)
-        }
-      });
-    }
-  }
-
-  // Order 2: Active Physical Shipment Order
-  const headphoneVariant = await prisma.productVariant.findFirst({ where: { productId: sonyHeadphones.id, isDefault: true } });
-  const shippingAddress = demoCustomer.addresses[0];
-
-  await prisma.order.create({
-    data: {
-      orderNumber: 'APX-2026-SHP-402',
-      userId: demoCustomer.id,
-      customerEmail: demoCustomer.email,
-      customerName: `${demoCustomer.firstName} ${demoCustomer.lastName}`,
-      customerPhone: '+91 98765 11223',
-      status: OrderStatus.SHIPPED,
-      paymentStatus: PaymentStatus.CAPTURED,
-      subtotal: 28990,
-      discountAmount: 2000,
-      taxAmount: 4858.20,
-      shippingAmount: 0,
-      totalAmount: 31848.20,
-      currency: 'INR',
-      isDigitalOnly: false,
-      shippingAddressId: shippingAddress.id,
-      shippingAddressSnapshot: shippingAddress as any,
-      items: {
-        create: [
-          {
-            productId: sonyHeadphones.id,
-            variantId: headphoneVariant?.id,
-            title: sonyHeadphones.title,
-            variantTitle: headphoneVariant?.title,
-            sku: headphoneVariant?.sku || 'SONY-XM5-BLK',
-            price: 28990,
-            quantity: 1,
-            total: 28990,
-            isDigital: false
-          }
-        ]
-      },
-      payments: {
-        create: {
-          provider: 'RAZORPAY',
-          paymentOrderId: 'order_test_8877665544',
-          transactionId: 'pay_test_trans_99887766',
-          signature: 'verified_mock_signature_headphones',
-          amount: 31848.20,
-          currency: 'INR',
-          status: PaymentStatus.CAPTURED,
-          paymentMethod: 'Credit Card'
-        }
-      },
-      shipments: {
-        create: {
-          carrier: 'BlueDart Express',
-          trackingNumber: 'BD-882910482IN',
-          trackingUrl: 'https://track.bluedart.com/?track=BD-882910482IN',
-          status: 'IN_TRANSIT',
-          shippedAt: new Date(Date.now() - 24 * 60 * 60 * 1000),
-          estimatedDelivery: new Date(Date.now() + 24 * 60 * 60 * 1000)
-        }
-      }
-    }
-  });
-
-  console.log('📦 Seeded customer order history with active tracking and digital downloads.');
-  console.log('✅ ApexStore seed completed successfully!');
+  console.log('✅ ApexStore catalog and settings seed completed cleanly (zero fake orders/revenue).');
 }
 
 main()

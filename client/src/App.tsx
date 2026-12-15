@@ -135,7 +135,7 @@ export function AppContent() {
         {currentPage === 'account' && (
           <AccountPage initialTab={navParams.tab || 'orders'} onNavigate={navigate} />
         )}
-        {currentPage === 'login' && <LoginPage onNavigate={navigate} />}
+        {currentPage === 'login' && <LoginPage params={navParams} onNavigate={navigate} />}
         {currentPage === 'register' && <RegisterPage onNavigate={navigate} />}
         {currentPage === 'admin' && <AdminDashboardPage onNavigate={navigate} />}
       </main>

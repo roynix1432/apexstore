@@ -1,18 +1,29 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
-import { ArrowRight, Lock, Mail, ShieldAlert } from 'lucide-react';
+import { ArrowRight, Lock, Mail } from 'lucide-react';
 
 interface LoginPageProps {
+  params?: Record<string, string>;
   onNavigate: (page: string, params?: Record<string, string>) => void;
 }
 
-export const LoginPage: React.FC<LoginPageProps> = ({ onNavigate }) => {
-  const { login } = useAuth();
+export const LoginPage: React.FC<LoginPageProps> = ({ params, onNavigate }) => {
+  const { login, user } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [justSignedIn, setJustSignedIn] = useState(false);
+
+  useEffect(() => {
+    if (!justSignedIn || !user) return;
+    if (user.role === 'ADMIN') {
+      onNavigate('admin');
+    } else {
+      onNavigate(params?.redirect || 'home');
+    }
+  }, [justSignedIn, user, params?.redirect, onNavigate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -21,22 +32,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onNavigate }) => {
     const success = await login(email, password);
     setIsLoading(false);
     if (success) {
-      onNavigate('home');
-    }
-  };
-
-  const handleQuickDemoLogin = async (demoEmail: string, demoPass: string) => {
-    setEmail(demoEmail);
-    setPassword(demoPass);
-    setIsLoading(true);
-    const success = await login(demoEmail, demoPass);
-    setIsLoading(false);
-    if (success) {
-      if (demoEmail.includes('admin')) {
-        onNavigate('admin');
-      } else {
-        onNavigate('home');
-      }
+      setJustSignedIn(true);
     }
   };
 
@@ -83,31 +79,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onNavigate }) => {
             Sign In
           </Button>
         </form>
-
-        {/* Quick Demo Credentials Panel */}
-        <div className="pt-4 border-t border-slate-100 space-y-2">
-          <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider text-center">
-            Quick 1-Click Demo Login
-          </p>
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => handleQuickDemoLogin('customer@apexstore.com', 'Customer@123')}
-              className="p-2 text-left bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg text-xs transition-colors"
-            >
-              <span className="font-bold text-slate-900 block">Customer Account</span>
-              <span className="text-[10px] text-slate-500">Rohan Sharma</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleQuickDemoLogin('admin@apexstore.com', 'Admin@123')}
-              className="p-2 text-left bg-amber-50/60 hover:bg-amber-100/60 border border-amber-200 rounded-lg text-xs transition-colors"
-            >
-              <span className="font-bold text-amber-900 block">Admin Console</span>
-              <span className="text-[10px] text-amber-700">Full Dashboard</span>
-            </button>
-          </div>
-        </div>
 
         <div className="text-center text-xs text-slate-500 pt-2 border-t border-slate-100">
           <span>Don't have an account? </span>

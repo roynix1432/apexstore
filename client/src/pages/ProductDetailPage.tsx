@@ -149,7 +149,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug, onNa
       <SEOHead
         title={`${product.title} — Buy Online`}
         description={product.shortDescription || product.description.slice(0, 155)}
-        canonicalUrl={`https://apexstore.com/product/${product.slug}`}
+        canonicalUrl={`${typeof window !== 'undefined' ? window.location.origin : 'https://apexstorehyd.netlify.app'}/product/${product.slug}`}
         image={images[0]?.url}
         type="product"
         jsonLd={{
@@ -162,7 +162,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug, onNa
           brand: product.brand ? { '@type': 'Brand', name: product.brand.name } : undefined,
           offers: {
             '@type': 'Offer',
-            url: `https://apexstore.com/product/${product.slug}`,
+            url: `${typeof window !== 'undefined' ? window.location.origin : 'https://apexstorehyd.netlify.app'}/product/${product.slug}`,
             priceCurrency: 'INR',
             price: currentPrice,
             availability: isOutOfStock
