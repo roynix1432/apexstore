@@ -10,6 +10,7 @@ import os
 import tarfile
 import zipfile
 from pathlib import Path
+from vault_rich_assets import CUSTOM_RICH_PACKAGES, make_pkg_files
 
 BASE_DIR = Path(__file__).resolve().parent.parent / "uploads" / "digital-vault"
 BASE_DIR.mkdir(parents=True, exist_ok=True)
@@ -106,9 +107,14 @@ def build_pdf_bytes(title: str, subtitle: str, sections: list[tuple[str, list[st
 
 
 def write_zip(filename: str, files: dict[str, str | bytes]) -> int:
+    if filename in CUSTOM_RICH_PACKAGES:
+        merged = {k: v for k, v in files.items() if k in ("README.md", "ARCHITECTURE.md", "LICENSE.txt")}
+        merged.update(CUSTOM_RICH_PACKAGES[filename])
+    else:
+        merged = dict(files)
     path = BASE_DIR / filename
     with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-        for arcname, content in files.items():
+        for arcname, content in merged.items():
             data = content.encode("utf-8") if isinstance(content, str) else content
             zf.writestr(arcname, data)
     return path.stat().st_size
@@ -572,9 +578,9 @@ def build_wav_bytes(freq_hz: float, duration_ms: int = 180, amplitude: float = 0
 
 
 def build_cube_lut(title: str, warmth: float = 0.04, contrast: float = 1.08) -> str:
-    """Generate a valid 9x9x9 3D LUT .cube file compatible with DaVinci Resolve & Premiere."""
-    lines = [f'TITLE "{title}"', "LUT_3D_SIZE 9", ""]
-    size = 9
+    """Generate a valid standard 17x17x17 3D LUT .cube file compatible with DaVinci Resolve & Premiere."""
+    lines = [f'TITLE "{title}"', "LUT_3D_SIZE 17", ""]
+    size = 17
     for b_i in range(size):
         b = b_i / (size - 1)
         for g_i in range(size):
@@ -617,8 +623,11 @@ def generate_extended_50() -> None:
     ]
 
     for fname, title, code_name, code_body in ui_specs:
+        slug_name = fname.removesuffix(".zip")
+        scaffold = make_pkg_files(slug_name, title)
         sz = write_zip(fname, {
-            "README.md": f"# {title}\n\n## Overview\nProduction-ready React TSX & design token package.\n\n## Quickstart\nCopy files from `src/` and `tokens/` into your Tailwind + TypeScript workspace.\n",
+            **scaffold,
+            "README.md": f"# {title}\n\n## Overview\nProduction-ready React TSX & W3C design token package.\n\n## Quickstart\n1. Install dependencies: `npm install`\n2. Run typecheck & tests: `npm run typecheck && npm test`\n3. Import components from `src/` into your React + Tailwind app.\n",
             "ARCHITECTURE.md": build_architecture_doc(title, f"src/{code_name}"),
             "LICENSE.txt": license_text(title),
             f"src/{code_name}": code_body,
@@ -665,8 +674,11 @@ def generate_extended_50() -> None:
     ]
 
     for fname, title, code_name, code_body in code_specs:
+        slug_name = fname.removesuffix(".zip")
+        scaffold = make_pkg_files(slug_name, title) if code_name.endswith((".ts", ".tsx", ".mjs")) else {}
         sz = write_zip(fname, {
-            "README.md": f"# {title}\n\n## Overview\nProduction TypeScript/Python/SQL module ready for integration.\n\n## Included File\n- `{code_name}`\n",
+            **scaffold,
+            "README.md": f"# {title}\n\n## Overview\nProduction module ready for TypeScript/Python/PostgreSQL backend integration.\n\n## Included Entrypoint\n- `{code_name}`\n",
             "ARCHITECTURE.md": build_architecture_doc(title, code_name),
             "LICENSE.txt": license_text(title),
             code_name: code_body,
@@ -742,20 +754,41 @@ def generate_extended_50() -> None:
         })
         manifest[fname] = {"bytes": sz, "human": human_size(sz)}
 
-    # #62 Color Grading LUT pack (.cube) + #63 UI Micro-Interaction SFX pack (.wav)
+    # #62 Color Grading LUT pack (5 x 17x17x17 .cube) + #63 UI Micro-Interaction SFX pack (6 x WAV)
+    lut_pdf = build_pdf_bytes(
+        "Studio Color Grading 3D LUT Field Guide",
+        "Rec.709 17-Point 3D LUT Calibration & Exposure Reference",
+        [
+            ("1. Color Management Pipeline", ["Expose skin tones around 55-65 IRE before applying any 3D transform.", "Place creative LUTs at the end of your node tree after primary white-balance adjustments."]),
+            ("2. Included Profiles", ["Neutral Film Contrast, Warm Studio Daylight, Crisp Cool Tech, Matte Editorial Shadow, Teal Amber Cinema."]),
+        ],
+    )
     sz_lut = write_zip("studio-color-lut-pack-v1.0.zip", {
-        "README.md": "# Studio Color Grading 3D LUT Pack (.cube)\n\nCompatible with DaVinci Resolve, Premiere Pro, and Final Cut.\n",
+        "README.md": "# Studio Color Grading 3D LUT Pack (17x17x17 .cube)\n\nCompatible with DaVinci Resolve, Adobe Premiere Pro, and Final Cut Pro.\n",
         "LICENSE.txt": license_text("Studio Color Grading 3D LUT Pack"),
+        "Exposure-Guide.pdf": lut_pdf,
         "luts/Neutral-Film-Contrast.cube": build_cube_lut("Neutral Film Contrast", 0.0, 1.08),
         "luts/Warm-Studio-Daylight.cube": build_cube_lut("Warm Studio Daylight", 0.05, 1.05),
         "luts/Crisp-Cool-Tech.cube": build_cube_lut("Crisp Cool Tech", -0.04, 1.10),
+        "luts/Matte-Editorial-Shadow.cube": build_cube_lut("Matte Editorial Shadow", 0.02, 0.96),
+        "luts/Teal-Amber-Cinema.cube": build_cube_lut("Teal Amber Cinema", 0.06, 1.12),
     })
     manifest["studio-color-lut-pack-v1.0.zip"] = {"bytes": sz_lut, "human": human_size(sz_lut)}
 
     sz_sfx = write_zip("ui-sfx-pack-v1.0.zip", {
-        "README.md": "# UI Micro-Interaction Sound Effects Pack (16-bit PCM WAV)\n\nRoyalty-free synthesized interface chimes for web & mobile apps.\n",
+        "README.md": "# UI Micro-Interaction Sound Effects Pack (16-bit PCM WAV)\n\n6 royalty-free synthesized interface cues for web, desktop, and mobile apps.\n",
         "LICENSE.txt": license_text("UI Micro-Interaction Sound Effects Pack"),
+        "cues.json": json.dumps([
+            {"file": "wav/click-soft.wav", "hz": 780, "ms": 70, "use": "Primary button tap"},
+            {"file": "wav/toggle-on.wav", "hz": 920, "ms": 95, "use": "Switch enabled"},
+            {"file": "wav/toggle-off.wav", "hz": 620, "ms": 95, "use": "Switch disabled"},
+            {"file": "wav/success-chime.wav", "hz": 1046.5, "ms": 220, "use": "Checkout confirmed"},
+            {"file": "wav/notification-ping.wav", "hz": 880, "ms": 160, "use": "Toast alert"},
+            {"file": "wav/error-tone.wav", "hz": 310, "ms": 190, "use": "Validation warning"},
+        ], indent=2),
         "wav/click-soft.wav": build_wav_bytes(780, 70, 0.25),
+        "wav/toggle-on.wav": build_wav_bytes(920, 95, 0.25),
+        "wav/toggle-off.wav": build_wav_bytes(620, 95, 0.24),
         "wav/success-chime.wav": build_wav_bytes(1046.5, 220, 0.35),
         "wav/notification-ping.wav": build_wav_bytes(880, 160, 0.30),
         "wav/error-tone.wav": build_wav_bytes(310, 190, 0.30),
