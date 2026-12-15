@@ -10,103 +10,16 @@ import os
 import tarfile
 import zipfile
 from pathlib import Path
-from vault_rich_assets import CUSTOM_RICH_PACKAGES, make_pkg_files
+from vault_helpers import build_cube_lut, build_pdf_bytes, build_wav_bytes, license_text, make_pkg_files
+from vault_rich_assets import CUSTOM_RICH_PACKAGES
 from vault_rich_assets_ui import UI_RICH_PACKAGES
 from vault_rich_assets_backend import BACKEND_RICH_PACKAGES
 from vault_rich_assets_docs_subs import build_docs_and_subs_packages
+from batch_01_part1 import build_batch_01_part1
+from batch_01_part2 import build_batch_01_part2
 
 BASE_DIR = Path(__file__).resolve().parent.parent / "uploads" / "digital-vault"
 BASE_DIR.mkdir(parents=True, exist_ok=True)
-
-
-def build_pdf_bytes(title: str, subtitle: str, sections: list[tuple[str, list[str]]]) -> bytes:
-    """Create a valid multi-page PDF 1.4 document with Helvetica typography."""
-    pages_content: list[str] = []
-
-    def esc(text: str) -> str:
-        return text.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
-
-    # Page 1: Title + TOC + first sections
-    lines: list[tuple[str, int, str]] = [
-        ("F2", 20, title),
-        ("F1", 11, subtitle),
-        ("F1", 10, "Published by ApexDigital Studio | Commercial Verified Digital Edition"),
-        ("F1", 10, "-" * 72),
-    ]
-    for heading, body_lines in sections:
-        lines.append(("F2", 13, ""))
-        lines.append(("F2", 13, heading))
-        for b in body_lines:
-            lines.append(("F1", 10, b))
-
-    # Paginate ~42 lines per page
-    page_chunks: list[list[tuple[str, int, str]]] = []
-    current: list[tuple[str, int, str]] = []
-    for item in lines:
-        current.append(item)
-        if len(current) >= 40:
-            page_chunks.append(current)
-            current = []
-    if current:
-        page_chunks.append(current)
-
-    for idx, chunk in enumerate(page_chunks, start=1):
-        stream_ops = ["BT"]
-        y = 750
-        for font, size, text in chunk:
-            stream_ops.append(f"/{font} {size} Tf")
-            stream_ops.append(f"1 0 0 1 54 {y} Tm")
-            stream_ops.append(f"({esc(text)}) Tj")
-            y -= max(14, size + 4)
-        stream_ops.append(f"/F1 9 Tf 1 0 0 1 54 36 Tm (ApexStore Verified Digital Release - Page {idx} of {len(page_chunks)}) Tj")
-        stream_ops.append("ET")
-        pages_content.append("\n".join(stream_ops))
-
-    objects: list[bytes] = []
-    # 1: Catalog, 2: Pages, 3: F1, 4: F2, then pairs of (Page, Content)
-    num_pages = len(pages_content)
-    page_obj_ids = [5 + i * 2 for i in range(num_pages)]
-
-    objects.append(b"<< /Type /Catalog /Pages 2 0 R >>")
-    kids = " ".join(f"{pid} 0 R" for pid in page_obj_ids)
-    objects.append(f"<< /Type /Pages /Kids [{kids}] /Count {num_pages} >>".encode("ascii"))
-    objects.append(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
-    objects.append(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>")
-
-    for i, stream_str in enumerate(pages_content):
-        page_id = 5 + i * 2
-        content_id = page_id + 1
-        stream_bytes = stream_str.encode("latin-1", errors="replace")
-        page_obj = (
-            f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
-            f"/Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents {content_id} 0 R >>"
-        ).encode("ascii")
-        content_obj = (
-            f"<< /Length {len(stream_bytes)} >>\nstream\n".encode("ascii")
-            + stream_bytes
-            + b"\nendstream"
-        )
-        objects.append(page_obj)
-        objects.append(content_obj)
-
-    buf = io.BytesIO()
-    buf.write(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
-    offsets: list[int] = [0]
-    for obj_num, obj_body in enumerate(objects, start=1):
-        offsets.append(buf.tell())
-        buf.write(f"{obj_num} 0 obj\n".encode("ascii"))
-        buf.write(obj_body)
-        buf.write(b"\nendobj\n")
-
-    xref_pos = buf.tell()
-    buf.write(f"xref\n0 {len(objects) + 1}\n".encode("ascii"))
-    buf.write(b"0000000000 65535 f \n")
-    for off in offsets[1:]:
-        buf.write(f"{off:010d} 00000 n \n".encode("ascii"))
-    buf.write(
-        f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{xref_pos}\n%%EOF\n".encode("ascii")
-    )
-    return buf.getvalue()
 
 
 def _merge_rich_files(filename: str, base_files: dict[str, str | bytes]) -> dict[str, str | bytes]:
@@ -828,6 +741,8 @@ def register_all_rich_packages() -> None:
     CUSTOM_RICH_PACKAGES.update(UI_RICH_PACKAGES)
     CUSTOM_RICH_PACKAGES.update(BACKEND_RICH_PACKAGES)
     CUSTOM_RICH_PACKAGES.update(build_docs_and_subs_packages(build_pdf_bytes, license_text))
+    CUSTOM_RICH_PACKAGES.update(build_batch_01_part1())
+    CUSTOM_RICH_PACKAGES.update(build_batch_01_part2())
 
 
 if __name__ == "__main__":
