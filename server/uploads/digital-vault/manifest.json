@@ -1,7 +1,7 @@
 {
   "apex-design-system-v2.4.zip": {
-    "bytes": 4158,
-    "human": "4.1 KB"
+    "bytes": 6817,
+    "human": "6.7 KB"
   },
   "saas-starter-monorepo-master.tar.gz": {
     "bytes": 5647,
@@ -28,16 +28,16 @@
     "human": "2.9 KB"
   },
   "webhook-queue-worker-starter-v1.4.zip": {
-    "bytes": 3375,
-    "human": "3.3 KB"
+    "bytes": 4682,
+    "human": "4.6 KB"
   },
   "self-hosted-docs-rag-starter-v1.1.zip": {
     "bytes": 5150,
     "human": "5.0 KB"
   },
   "postgres-prisma-admin-portal-v2.0.zip": {
-    "bytes": 2832,
-    "human": "2.8 KB"
+    "bytes": 5445,
+    "human": "5.3 KB"
   },
   "saas-launch-waitlist-templates-v1.6.zip": {
     "bytes": 3446,
@@ -76,8 +76,8 @@
     "human": "6.3 KB"
   },
   "llm-structured-eval-kit-v1.2.zip": {
-    "bytes": 2517,
-    "human": "2.5 KB"
+    "bytes": 3918,
+    "human": "3.8 KB"
   },
   "monthly-ui-template-vault-pass-v1.0.zip": {
     "bytes": 7463,
@@ -96,8 +96,8 @@
     "human": "6.4 KB"
   },
   "ai-chat-workspace-ui-v1.3.zip": {
-    "bytes": 4062,
-    "human": "4.0 KB"
+    "bytes": 6506,
+    "human": "6.4 KB"
   },
   "fintech-ledger-ui-v1.2.zip": {
     "bytes": 4109,
@@ -116,8 +116,8 @@
     "human": "3.8 KB"
   },
   "editorial-typography-pack-v1.1.zip": {
-    "bytes": 3278,
-    "human": "3.2 KB"
+    "bytes": 5157,
+    "human": "5.0 KB"
   },
   "command-palette-kit-v1.2.zip": {
     "bytes": 6281,
@@ -128,20 +128,20 @@
     "human": "3.1 KB"
   },
   "geometric-svg-icons-v1.4.zip": {
-    "bytes": 4702,
-    "human": "4.6 KB"
+    "bytes": 104845,
+    "human": "102.4 KB"
   },
   "saas-rbac-prisma-starter-v2.0.zip": {
-    "bytes": 4031,
-    "human": "3.9 KB"
+    "bytes": 5449,
+    "human": "5.3 KB"
   },
   "unified-webhook-verifier-v1.1.zip": {
     "bytes": 11231,
     "human": "11.0 KB"
   },
   "pg-audit-triggers-v1.2.zip": {
-    "bytes": 2789,
-    "human": "2.7 KB"
+    "bytes": 5222,
+    "human": "5.1 KB"
   },
   "express-rate-limiter-v1.0.zip": {
     "bytes": 7398,
@@ -152,8 +152,8 @@
     "human": "3.0 KB"
   },
   "sse-progress-engine-v1.0.zip": {
-    "bytes": 3039,
-    "human": "3.0 KB"
+    "bytes": 4845,
+    "human": "4.7 KB"
   },
   "cf-worker-signed-proxy-v1.1.zip": {
     "bytes": 3435,
