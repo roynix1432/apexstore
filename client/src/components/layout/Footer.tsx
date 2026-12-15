@@ -49,7 +49,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
             </div>
             <div>
               <h5 className="text-white font-semibold text-xs">Verified 256-Bit Checkout</h5>
-              <p className="text-[11px] text-slate-500 mt-0.5">Razorpay, UPI, NetBanking & Cards</p>
+              <p className="text-[11px] text-slate-500 mt-0.5">Cards, Apple Pay, Google Pay &amp; UPI</p>
             </div>
           </div>
 
@@ -173,7 +173,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
               </button>
             </li>
             <li>
-              <span className="text-slate-500">Razorpay Verified Partner</span>
+              <span className="text-slate-500">Encrypted Hosted Payment Gateway</span>
             </li>
             <li>
               <span className="text-slate-500">PCI-DSS Compliant Layer</span>
@@ -193,13 +193,13 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
         <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-3">
           <p>© {new Date().getFullYear()} ApexStore Universal Commerce Inc. All rights reserved.</p>
           <div className="flex items-center gap-4 text-slate-500">
+            <span>Cards</span>
+            <span>•</span>
+            <span>Apple / Google Pay</span>
+            <span>•</span>
             <span>UPI</span>
             <span>•</span>
-            <span>Razorpay</span>
-            <span>•</span>
-            <span>Visa / Mastercard</span>
-            <span>•</span>
-            <span>Net Banking</span>
+            <span>PayPal</span>
           </div>
         </div>
       </div>

@@ -5,33 +5,6 @@ import { env } from '../config/env';
 import { AppError } from '../middleware/errorHandler';
 import { OrderStatus, PaymentStatus, Prisma, ProductType } from '@prisma/client';
 import crypto from 'crypto';
-import Razorpay from 'razorpay';
-
-function getRazorpayClient(): Razorpay | null {
-  if (!env.RAZORPAY_KEY_ID || !env.RAZORPAY_KEY_SECRET) {
-    return null;
-  }
-  return new Razorpay({
-    key_id: env.RAZORPAY_KEY_ID,
-    key_secret: env.RAZORPAY_KEY_SECRET,
-  });
-}
-
-const createRazorpayOrderSchema = z.object({
-  orderId: z.string().min(1, 'Internal Order ID is required'),
-});
-
-const verifyPaymentSchema = z.object({
-  orderId: z.string().min(1),
-  razorpay_order_id: z.string().optional(),
-  razorpay_payment_id: z.string().optional(),
-  razorpay_signature: z.string().optional(),
-  isDevTestMode: z.boolean().optional(),
-});
-
-const createWhopCheckoutSchema = z.object({
-  orderId: z.string().min(1, 'Order ID is required'),
-});
 
 const directWhopCheckoutSchema = z.object({
   productId: z.string().min(1, 'Product ID is required'),
@@ -40,6 +13,23 @@ const directWhopCheckoutSchema = z.object({
   customerName: z.string().min(1).optional(),
   customerEmail: z.string().email().optional(),
   customerPhone: z.string().min(6).optional(),
+  shippingAddress: z
+    .object({
+      fullName: z.string().min(1),
+      phone: z.string().min(1),
+      addressLine1: z.string().min(1),
+      addressLine2: z.string().optional(),
+      city: z.string().min(1),
+      state: z.string().min(1),
+      postalCode: z.string().min(1),
+      country: z.string().default('India'),
+    })
+    .optional()
+    .nullable(),
+});
+
+const createWhopCheckoutSchema = z.object({
+  orderId: z.string().min(1, 'Order ID is required'),
 });
 
 const confirmWhopReturnSchema = z.object({
@@ -85,8 +75,8 @@ function getWhopApiBaseUrl(): string {
 
 function buildReturnUrls(orderId: string) {
   const base = env.CLIENT_URL.replace(/\/$/, '');
-  const returnUrl = `${base}/?view=order-confirmation&orderId=${encodeURIComponent(orderId)}&provider=whop`;
-  const cancelUrl = `${base}/?view=checkout&orderId=${encodeURIComponent(orderId)}&provider=whop&status=canceled`;
+  const returnUrl = `${base}/?view=order-confirmation&orderId=${encodeURIComponent(orderId)}&provider=gateway`;
+  const cancelUrl = `${base}/?view=checkout&orderId=${encodeURIComponent(orderId)}&provider=gateway&status=canceled`;
   return { returnUrl, cancelUrl };
 }
 
@@ -152,6 +142,11 @@ export async function fulfillPaidOrder(params: {
     });
 
     for (const item of order.items) {
+      await tx.product.update({
+        where: { id: item.productId },
+        data: { salesCount: { increment: item.quantity } },
+      });
+
       if (
         item.product.productType === ProductType.DIGITAL ||
         item.product.productType === ProductType.SUBSCRIPTION
@@ -337,8 +332,12 @@ async function resolveWhopRedirectSession(orderId: string) {
     }
   }
 
-  // 3. Signed Whop Sandbox Hosted Checkout Redirect (for local testing & demo walkthroughs)
+  // 3. Signed Sandbox Hosted Checkout Redirect (strictly local test/dev only; never allowed in production live mode)
   if (!redirectUrl) {
+    if (env.NODE_ENV === 'production' && !env.WHOP_CHECKOUT_SANDBOX) {
+      throw new AppError('Hosted checkout gateway is temporarily unavailable. Please retry shortly.', 502);
+    }
+
     const paymentId = `pay_whop_sim_${crypto.randomBytes(8).toString('hex')}`;
     const successSig = signWhopSandboxToken(order.id, paymentId, 'succeeded');
     const cancelSig = signWhopSandboxToken(order.id, paymentId, 'canceled');
@@ -346,7 +345,7 @@ async function resolveWhopRedirectSession(orderId: string) {
 
     checkoutSessionId = paymentId;
     redirectUrl = appendRedirectParams(`${base}/`, {
-      view: 'whop-checkout',
+      view: 'gateway-checkout',
       orderId: order.id,
       orderNumber: order.orderNumber,
       amount: order.totalAmount.toString(),
@@ -384,115 +383,12 @@ async function resolveWhopRedirectSession(orderId: string) {
   };
 }
 
-export async function createRazorpayOrder(req: Request, res: Response, next: NextFunction) {
-  try {
-    const { orderId } = createRazorpayOrderSchema.parse(req.body);
-
-    const order = await prisma.order.findUnique({
-      where: { id: orderId },
-      include: { payments: true },
-    });
-
-    if (!order) {
-      return next(new AppError('Order not found', 404));
-    }
-
-    if (order.paymentStatus === PaymentStatus.CAPTURED) {
-      return next(new AppError('This order has already been paid and captured.', 400));
-    }
-
-    const amountInPaise = Math.round(order.totalAmount * 100);
-
-    let razorpayOrder;
-    try {
-      const razorpay = getRazorpayClient();
-      if (!razorpay) {
-        throw new Error('Razorpay credentials not configured');
-      }
-      razorpayOrder = await razorpay.orders.create({
-        amount: amountInPaise,
-        currency: 'INR',
-        receipt: order.orderNumber,
-        notes: {
-          internalOrderId: order.id,
-          customerEmail: order.customerEmail,
-        },
-      });
-    } catch (razorpayErr) {
-      console.warn('Razorpay live API call failed, generating simulated gateway order ID:', razorpayErr);
-      razorpayOrder = {
-        id: `order_sim_${crypto.randomBytes(8).toString('hex')}`,
-        amount: amountInPaise,
-        currency: 'INR',
-        receipt: order.orderNumber,
-        status: 'created',
-      };
-    }
-
-    await prisma.payment.updateMany({
-      where: { orderId: order.id },
-      data: {
-        paymentOrderId: razorpayOrder.id,
-        amount: order.totalAmount,
-      },
-    });
-
-    res.json({
-      success: true,
-      data: {
-        razorpayOrderId: razorpayOrder.id,
-        amount: amountInPaise,
-        currency: 'INR',
-        orderNumber: order.orderNumber,
-        keyId: env.RAZORPAY_KEY_ID,
-        customer: {
-          name: order.customerName,
-          email: order.customerEmail,
-          phone: order.customerPhone,
-        },
-      },
-    });
-  } catch (error) {
-    next(error);
-  }
+export async function createRazorpayOrder(_req: Request, _res: Response, next: NextFunction) {
+  next(new AppError('Legacy checkout method is disabled. Use the hosted payment gateway.', 410));
 }
 
-export async function verifyPayment(req: Request, res: Response, next: NextFunction) {
-  try {
-    const data = verifyPaymentSchema.parse(req.body);
-
-    let isSignatureValid = false;
-    if (data.razorpay_order_id && data.razorpay_payment_id && data.razorpay_signature) {
-      const generatedSignature = crypto
-        .createHmac('sha256', env.RAZORPAY_KEY_SECRET)
-        .update(`${data.razorpay_order_id}|${data.razorpay_payment_id}`)
-        .digest('hex');
-
-      if (timingSafeHexEqual(generatedSignature, data.razorpay_signature)) {
-        isSignatureValid = true;
-      }
-    }
-
-    if (data.isDevTestMode || isSignatureValid) {
-      const transactionId = data.razorpay_payment_id || `pay_sim_${crypto.randomBytes(8).toString('hex')}`;
-      const fulfilled = await fulfillPaidOrder({
-        orderId: data.orderId,
-        transactionId,
-        signature: data.razorpay_signature || 'simulated_signature_verified',
-        provider: 'RAZORPAY',
-      });
-
-      return res.json({
-        success: true,
-        message: 'Payment captured and verified successfully. Fulfillment complete.',
-        data: fulfilled,
-      });
-    }
-
-    return next(new AppError('Payment signature verification failed.', 400));
-  } catch (error) {
-    next(error);
-  }
+export async function verifyPayment(_req: Request, _res: Response, next: NextFunction) {
+  next(new AppError('Unverified direct payment confirmation is disabled. Complete payment at the hosted checkout.', 410));
 }
 
 export async function createWhopCheckout(req: Request, res: Response, next: NextFunction) {
@@ -502,7 +398,7 @@ export async function createWhopCheckout(req: Request, res: Response, next: Next
 
     res.json({
       success: true,
-      message: 'Whop checkout redirect session initialized.',
+      message: 'Hosted checkout redirect session initialized.',
       data: session,
     });
   } catch (error) {
@@ -516,7 +412,7 @@ export async function directWhopCheckout(req: Request, res: Response, next: Next
 
     const product = await prisma.product.findUnique({
       where: { id: data.productId },
-      include: { variants: true },
+      include: { variants: { include: { inventory: true } } },
     });
 
     if (!product) {
@@ -531,6 +427,11 @@ export async function directWhopCheckout(req: Request, res: Response, next: Next
     const subtotal = Number((unitPrice * data.quantity).toFixed(2));
     const isDigitalOnly =
       product.productType === ProductType.DIGITAL || product.productType === ProductType.SUBSCRIPTION;
+
+    if (!isDigitalOnly && !data.shippingAddress) {
+      return next(new AppError('Shipping address is required for physical item checkout.', 400));
+    }
+
     const taxAmount = Number((subtotal * 0.18).toFixed(2));
     const shippingAmount = isDigitalOnly || subtotal >= 999 ? 0 : 99;
     const totalAmount = Number((subtotal + taxAmount + shippingAmount).toFixed(2));
@@ -540,15 +441,10 @@ export async function directWhopCheckout(req: Request, res: Response, next: Next
     const customerEmail = data.customerEmail || req.user?.email;
 
     if (!customerEmail) {
-      return next(new AppError('Customer email or authenticated session is required for Whop checkout.', 400));
+      return next(new AppError('Customer email or signed-in account is required for checkout.', 400));
     }
 
     const order = await prisma.$transaction(async (tx) => {
-      await tx.product.update({
-        where: { id: product.id },
-        data: { salesCount: { increment: data.quantity } },
-      });
-
       return tx.order.create({
         data: {
           orderNumber: generateOrderNumber(),
@@ -565,6 +461,7 @@ export async function directWhopCheckout(req: Request, res: Response, next: Next
           totalAmount,
           currency: 'INR',
           isDigitalOnly,
+          shippingAddressSnapshot: data.shippingAddress ? (data.shippingAddress as any) : undefined,
           items: {
             create: [
               {
@@ -583,7 +480,7 @@ export async function directWhopCheckout(req: Request, res: Response, next: Next
           payments: {
             create: {
               provider: 'WHOP',
-              paymentMethod: 'WHOP_CHECKOUT',
+              paymentMethod: 'HOSTED_CHECKOUT',
               amount: totalAmount,
               currency: 'INR',
               status: PaymentStatus.PENDING,
@@ -596,7 +493,7 @@ export async function directWhopCheckout(req: Request, res: Response, next: Next
     const session = await resolveWhopRedirectSession(order.id);
     res.status(201).json({
       success: true,
-      message: 'Direct Whop checkout redirect created.',
+      message: 'Hosted checkout redirect created.',
       data: session,
     });
   } catch (error) {
@@ -654,7 +551,8 @@ export async function confirmWhopReturn(req: Request, res: Response, next: NextF
     let verified = false;
     let verifiedTxId = paymentId;
 
-    // Live Whop verification when WHOP_API_KEY is configured and payment is not simulated
+    // Live gateway verification when WHOP_API_KEY is configured and payment is not simulated
+    const allowSandboxSig = env.NODE_ENV !== 'production' || env.WHOP_CHECKOUT_SANDBOX;
     if (env.WHOP_API_KEY && paymentId && !paymentId.startsWith('pay_whop_sim_') && !data.sig) {
       if (paymentId.startsWith('pay_')) {
         const apiRes = await fetch(`${getWhopApiBaseUrl()}/payments/${encodeURIComponent(paymentId)}`, {
@@ -701,26 +599,26 @@ export async function confirmWhopReturn(req: Request, res: Response, next: NextF
           }
         }
       }
-    } else if (data.sig && paymentId) {
+    } else if (allowSandboxSig && data.sig && paymentId) {
       const expected = signWhopSandboxToken(order.id, paymentId, 'succeeded');
       verified = timingSafeHexEqual(expected, data.sig);
     }
 
     if (!verified) {
-      return next(new AppError('Whop return redirect signature or payment verification failed.', 400));
+      return next(new AppError('Payment return verification failed or payment is not settled yet.', 400));
     }
 
     const fulfilled = await fulfillPaidOrder({
       orderId: order.id,
       transactionId: verifiedTxId,
-      signature: data.sig || 'whop_api_verified',
+      signature: data.sig || 'gateway_api_verified',
       provider: 'WHOP',
-      paymentMethod: 'WHOP_CHECKOUT',
+      paymentMethod: 'HOSTED_CHECKOUT',
     });
 
     res.json({
       success: true,
-      message: 'Whop checkout confirmed and digital assets unlocked.',
+      message: 'Payment confirmed and digital assets unlocked.',
       data: fulfilled,
     });
   } catch (error) {
@@ -730,7 +628,7 @@ export async function confirmWhopReturn(req: Request, res: Response, next: NextF
 
 function verifyWhopWebhookSignature(req: Request, rawBody: string): boolean {
   if (!env.WHOP_WEBHOOK_SECRET) {
-    return true;
+    return env.NODE_ENV !== 'production';
   }
 
   const webhookId = (req.headers['webhook-id'] as string) || '';

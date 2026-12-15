@@ -527,7 +527,7 @@ async function main() {
     data: {
       title: 'FullStack Cloud SaaS Engine & Starter Monorepo',
       slug: 'fullstack-cloud-saas-engine-monorepo',
-      description: 'Ship your next B2B or B2C SaaS in days. Complete with multi-tenant auth, Stripe & Razorpay billing, RBAC, background jobs, automated CI/CD pipeline, and beautiful analytics dashboards.',
+      description: 'Ship your next B2B or B2C SaaS in days. Complete with multi-tenant auth, hosted payment gateway integration, RBAC, background jobs, automated CI/CD pipeline, and analytics dashboards.\n\nIncluded Package (saas-starter-monorepo-master.tar.gz · v3.1.0):\n• Full TypeScript Express + Prisma + React monorepo skeleton with Docker setup\n• Pre-configured RBAC guards, Redis queue helpers, and commercial software license',
       shortDescription: 'Production-ready Node.js, Express, React, Prisma, Redis queue, and automated Docker orchestration.',
       productType: ProductType.DIGITAL,
       status: ProductStatus.PUBLISHED,
@@ -541,9 +541,11 @@ async function main() {
       tags: ['saas', 'boilerplate', 'nodejs', 'react', 'prisma', 'docker'],
       specifications: {
         "Stack": "Node.js 22, Express, TypeScript, Prisma, React, Vite",
-        "Authentication": "JWT, Refresh tokens, OAuth2 Google & GitHub",
-        "Billing": "Razorpay Subscriptions + Stripe Webhooks integrated",
-        "Database": "PostgreSQL with connection pooling & Redis Cache"
+        "Authentication": "JWT, Refresh tokens, OAuth2 session architecture",
+        "Billing": "Hosted Payment Gateway Checkout & Webhook Settlement",
+        "Database": "PostgreSQL with connection pooling & Redis Cache",
+        "Archive Package": "saas-starter-monorepo-master.tar.gz (v3.1.0)",
+        "Seat Activations": "Up to 3 Machine/Seat Activations (APEX-LIC)"
       },
       returnPolicy: 'Digital asset. Download link verified post-payment.',
       deliveryInfo: 'Instant digital delivery with unique cryptographic license key.',
@@ -589,8 +591,8 @@ async function main() {
     data: {
       title: 'Apex Cloud API & AI Studio Pass',
       slug: 'apex-cloud-api-ai-studio-pass',
-      description: 'Unlimited access to Apex Cloud neural processing endpoints, priority server execution, 99.99% uptime SLA, and 100k API calls per month with real-time analytics.',
-      shortDescription: 'High-throughput developer API pass, zero rate limits, neural acceleration, and 24/7 dedicated engineering support.',
+      description: 'Dedicated high-throughput developer API pass featuring priority server execution, 99.99% uptime SLA, 100k API calls per billing cycle, SDK quickstart ZIP, and real-time usage telemetry.\n\nIncluded Package (apex-cloud-api-pass-v1.0.zip · v1.0.0):\n• TypeScript API client SDK wrapper, retry backoff helper & webhook parser\n• Architecture onboarding guide and transparent Monthly / Annual billing terms',
+      shortDescription: 'High-throughput developer API pass, neural endpoint SDK kit, and dedicated engineering support.',
       productType: ProductType.SUBSCRIPTION,
       status: ProductStatus.PUBLISHED,
       basePrice: 1999,
@@ -601,12 +603,14 @@ async function main() {
       sku: 'SUB-APEX-API',
       tags: ['subscription', 'api', 'saas', 'cloud', 'ai'],
       specifications: {
-        "Monthly Quota": "100,000 requests included",
+        "Monthly Quota": "100,000 requests included per billing cycle",
         "SLA": "99.99% Guaranteed uptime",
-        "Support": "Private Slack channel & priority ticket resolution"
+        "Included SDK": "apex-cloud-api-pass-v1.0.zip (TS SDK + Retry Client)",
+        "Cancellation": "Cancel anytime prior to next renewal",
+        "Support": "Private priority ticket channel & engineering onboarding"
       },
-      returnPolicy: 'Cancel anytime. Pro-rated billing applied.',
-      deliveryInfo: 'Instant API credential activation.',
+      returnPolicy: 'Cancel anytime prior to renewal. Active cycle quota remains available until period end.',
+      deliveryInfo: 'Instant API credential activation & onboarding SDK ZIP download.',
       ratingAvg: 4.9,
       ratingCount: 37,
       images: {
@@ -633,6 +637,20 @@ async function main() {
             attributes: { Cadence: 'Annual' },
             isDefault: false,
             inventory: { create: { quantity: 99999, trackInventory: false } }
+          }
+        ]
+      },
+      files: {
+        create: [
+          {
+            title: 'apex-cloud-api-pass-v1.0.zip',
+            fileUrl: '/digital-vault/apex-cloud-api-pass-v1.0.zip',
+            fileSize: vaultManifest['apex-cloud-api-pass-v1.0.zip']?.human || '2.0 KB',
+            fileType: 'application/zip',
+            version: '1.0.0',
+            maxDownloads: 10,
+            downloadExpiryHours: 720,
+            isProtected: true
           }
         ]
       }

@@ -31,7 +31,7 @@ export const WhopCheckoutPage: React.FC<WhopCheckoutPageProps> = ({ params, onNa
 
     onNavigate('order-confirmation', {
       orderId,
-      provider: 'whop',
+      provider: 'gateway',
       status: 'succeeded',
       payment: paymentId,
       sig,
@@ -47,7 +47,7 @@ export const WhopCheckoutPage: React.FC<WhopCheckoutPageProps> = ({ params, onNa
 
     onNavigate('checkout', {
       orderId,
-      provider: 'whop',
+      provider: 'gateway',
       status: 'canceled',
     });
   };
@@ -57,12 +57,12 @@ export const WhopCheckoutPage: React.FC<WhopCheckoutPageProps> = ({ params, onNa
       <div className="max-w-lg mx-auto bg-slate-900 border border-slate-800 rounded-2xl p-8 shadow-2xl space-y-6">
         <div className="flex items-center justify-between border-b border-slate-800 pb-4">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-orange-500 text-white font-black flex items-center justify-center text-base">
-              W
+            <div className="w-9 h-9 rounded-xl bg-brand-600 text-white font-black flex items-center justify-center text-base">
+              ▲
             </div>
             <div>
-              <p className="text-sm font-bold text-white">Whop Hosted Checkout</p>
-              <p className="text-[11px] text-slate-400">Sandbox Redirect Session • ApexStore</p>
+              <p className="text-sm font-bold text-white">ApexStore Secure Payment Gateway</p>
+              <p className="text-[11px] text-slate-400">Local Development Checkout Simulator</p>
             </div>
           </div>
           <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-2.5 py-1 rounded-full">
@@ -77,8 +77,8 @@ export const WhopCheckoutPage: React.FC<WhopCheckoutPageProps> = ({ params, onNa
             <span className="font-mono text-white font-semibold">{orderNumber}</span>
           </div>
           <div className="flex justify-between text-slate-400">
-            <span>Whop Payment ID</span>
-            <span className="font-mono text-slate-300">{paymentId || 'pay_whop_sim'}</span>
+            <span>Gateway Reference</span>
+            <span className="font-mono text-slate-300">{paymentId || 'pay_gateway_sim'}</span>
           </div>
           <div className="flex justify-between items-baseline pt-2 border-t border-slate-800">
             <span className="text-slate-300 font-semibold">Total Due</span>
@@ -91,15 +91,12 @@ export const WhopCheckoutPage: React.FC<WhopCheckoutPageProps> = ({ params, onNa
         <div className="rounded-xl bg-blue-950/30 border border-blue-500/20 p-4 text-xs text-blue-200 space-y-1.5">
           <p className="font-semibold text-white flex items-center gap-1.5">
             <CheckCircle2 className="w-4 h-4 text-blue-400" />
-            Whop Seller Terms & Redirect Disclosure
+            Signed Return Redirect Mode
           </p>
           <p className="text-[11px] text-slate-300 leading-relaxed">
-            This sandbox hosted checkout mirrors Whop’s redirect flow. After payment approval, your browser
-            will redirect to ApexStore’s signed confirmation URL to unlock your ZIP/PDF downloads and{' '}
-            <code className="text-blue-300">APEX-LIC</code> keys. Set{' '}
-            <code className="text-blue-300">WHOP_API_KEY</code> or a product{' '}
-            <code className="text-blue-300">whopCheckoutUrl</code> in Admin to redirect to live{' '}
-            <code className="text-blue-300">whop.com/checkout</code>.
+            Local development mode mimics the hosted payment gateway return callback. Upon completion,
+            your browser redirects to the signed confirmation screen to unlock vault downloads and{' '}
+            <code className="text-blue-300">APEX-LIC</code> keys.
           </p>
         </div>
 
@@ -109,10 +106,10 @@ export const WhopCheckoutPage: React.FC<WhopCheckoutPageProps> = ({ params, onNa
             size="lg"
             isLoading={isRedirecting}
             onClick={handleApproveAndRedirect}
-            className="w-full justify-between bg-orange-500 hover:bg-orange-600 text-white border-0"
+            className="w-full justify-between bg-brand-600 hover:bg-brand-500 text-white border-0"
             rightIcon={<ArrowRight className="w-4 h-4" />}
           >
-            <span>Complete Whop Payment & Redirect Back</span>
+            <span>Authorize Payment &amp; Return</span>
             <ExternalLink className="w-4 h-4" />
           </Button>
 

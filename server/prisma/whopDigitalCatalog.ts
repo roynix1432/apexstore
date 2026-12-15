@@ -57,10 +57,10 @@ const CORE_20_WHOP_DIGITAL_PRODUCTS: DigitalProductSeedSpec[] = [
     specifications: {
       'Included Assets': 'React TSX Components, W3C JSON Tokens, Tailwind Preset',
       'License Term': 'Commercial Single/Team Use (12 Months Patch Updates)',
-      'Compliance': 'Original IP — Whop ToS Compliant',
+      'Compliance': 'Original IP — Commercial Software Standard',
     },
     returnPolicy: '14-day refund if archive fails integrity verification before download limit.',
-    deliveryInfo: 'Instant signed download link, license key, and optional Whop checkout redirect.',
+    deliveryInfo: 'Instant signed download link and cryptographic license key upon payment settlement.',
     ratingAvg: 4.9,
     ratingCount: 64,
     imageUrl: 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=1000&q=80',
@@ -87,7 +87,7 @@ const CORE_20_WHOP_DIGITAL_PRODUCTS: DigitalProductSeedSpec[] = [
     specifications: {
       'Platforms': 'iOS & Android (React Native / Expo)',
       'License Term': 'Commercial App License (12 Months Updates)',
-      'Compliance': 'Original IP — Whop ToS Compliant',
+      'Compliance': 'Original IP — Commercial Software Standard',
     },
     returnPolicy: 'Non-refundable once digital archive is downloaded unless files are corrupted.',
     deliveryInfo: 'Instant ZIP download + cryptographic license key.',
@@ -367,11 +367,11 @@ const CORE_20_WHOP_DIGITAL_PRODUCTS: DigitalProductSeedSpec[] = [
     compareAtPrice: 5499,
     isFeatured: true,
     isTrending: true,
-    shortDescription: 'Local HTTP webhook mock server and sample Whop/Razorpay/Stripe event payload presets.',
-    description: 'Replay and inspect payment webhook payloads offline during development using built-in sample schemas for Whop, Razorpay, and Stripe events.',
-    tags: ['webhooks', 'testing', 'whop', 'razorpay', 'devtools', 'digital'],
+    shortDescription: 'Local HTTP webhook mock server and sample Standard Webhooks, gateway & custom JSON payloads.',
+    description: 'Replay and inspect payment webhook payloads offline during development using built-in sample schemas for Standard Webhooks v1, payment settlement, and refund events.',
+    tags: ['webhooks', 'testing', 'hmac', 'devtools', 'digital'],
     specifications: {
-      'Presets': 'Whop, Razorpay, Stripe JSON Samples',
+      'Presets': 'Standard Webhooks v1, Payment Settlement & Custom JSON',
       'License Term': 'Commercial Developer License (12 Months Updates)',
     },
     returnPolicy: '14-day technical guarantee.',
@@ -565,11 +565,11 @@ const CORE_20_WHOP_DIGITAL_PRODUCTS: DigitalProductSeedSpec[] = [
     isTrending: false,
     shortDescription: 'Recurring monthly or annual pass unlocking fresh UI templates, icons, and Tailwind blocks each cycle.',
     description: 'Subscribe on a clear monthly or annual schedule to receive new UI component drops and starter packs every billing cycle. Cancel anytime prior to renewal; no indefinite lifetime claims.',
-    tags: ['subscription', 'ui-drops', 'tailwind', 'whop', 'membership'],
+    tags: ['subscription', 'ui-drops', 'tailwind', 'design-pass', 'membership'],
     specifications: {
       'Billing Cadence': 'Monthly or Annual Recurring Pass',
       'Cancellation': 'Cancel anytime before next billing period',
-      'Compliance': 'Whop Subscription Terms Compliant',
+      'Compliance': 'Transparent Recurring Subscription Terms',
     },
     returnPolicy: 'Cancel anytime; access remains active until end of paid billing cycle.',
     deliveryInfo: 'Instant starter drop ZIP + active membership credential.',
@@ -599,7 +599,7 @@ const CORE_20_WHOP_DIGITAL_PRODUCTS: DigitalProductSeedSpec[] = [
     specifications: {
       'Billing Cadence': 'Monthly or Annual Pass',
       'Deliverables': 'Onboarding Kit + Weekly Review Sessions',
-      'Compliance': 'Whop Subscription Terms Compliant',
+      'Compliance': 'Transparent Recurring Subscription Terms',
     },
     returnPolicy: 'Cancel anytime prior to renewal; pro-rated terms disclosed at checkout.',
     deliveryInfo: 'Instant onboarding kit download + license activation key.',
@@ -614,7 +614,28 @@ const CORE_20_WHOP_DIGITAL_PRODUCTS: DigitalProductSeedSpec[] = [
   },
 ];
 
+function enrichCoreSpec(spec: DigitalProductSeedSpec): DigitalProductSeedSpec {
+  const isSub = spec.productType === ProductType.SUBSCRIPTION;
+  const enrichedDescription = [
+    spec.description,
+    `\nIncluded Package (${spec.file.fileName} · v${spec.file.version}):\n• Ready-to-use source modules, templates, and documentation inside the verified archive\n• Architecture & integration README plus commercial software license (up to 3 activations)`,
+    `\nDelivery & Terms:\n${spec.deliveryInfo} ${spec.returnPolicy}`,
+  ].join('\n');
+
+  return {
+    ...spec,
+    imageUrl: `/product-covers/${spec.slug}.svg`,
+    description: enrichedDescription,
+    specifications: {
+      ...spec.specifications,
+      'Archive Package': `${spec.file.fileName} (Verified ZIP · v${spec.file.version})`,
+      'Seat Activations': isSub ? 'Active Member Seat Credentials' : 'Up to 3 Machine/Seat Activations (APEX-LIC)',
+      'Download Window': `${spec.file.downloadExpiryHours} hours signed vault access (${spec.file.maxDownloads} downloads)`,
+    },
+  };
+}
+
 export const WHOP_COMPLIANT_DIGITAL_PRODUCTS: DigitalProductSeedSpec[] = [
-  ...CORE_20_WHOP_DIGITAL_PRODUCTS.map((p) => ({ ...p, imageUrl: `/product-covers/${p.slug}.svg` })),
+  ...CORE_20_WHOP_DIGITAL_PRODUCTS.map(enrichCoreSpec),
   ...ADDITIONAL_50_WHOP_DIGITAL_PRODUCTS,
 ];

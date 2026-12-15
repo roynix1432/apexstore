@@ -123,7 +123,7 @@ describe('ApexStore Core E-Commerce API Endpoints', () => {
       });
 
     expect(checkoutRes.status).toBe(201);
-    expect(checkoutRes.body.data.redirectUrl).toContain('view=whop-checkout');
+    expect(checkoutRes.body.data.redirectUrl).toContain('view=gateway-checkout');
 
     const redirectParsed = new URL(checkoutRes.body.data.redirectUrl);
     const orderId = redirectParsed.searchParams.get('orderId')!;
@@ -271,5 +271,25 @@ describe('ApexStore Core E-Commerce API Endpoints', () => {
       .get(`/api/orders/${orderId}`)
       .set('Authorization', `Bearer ${authToken}`);
     expect(orderRes.body.data.paymentStatus).toBe('CAPTURED');
+  });
+
+  test('Legacy Payment Bypass Guard: /api/payments/razorpay/verify rejects isDevTestMode=true with 410', async () => {
+    const bypassRes = await request(app)
+      .post('/api/payments/razorpay/verify')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ orderId: 'non-existent', isDevTestMode: true });
+    expect(bypassRes.status).toBe(410);
+  });
+
+  test('Catalog Hygiene & Files: Every digital/subscription product has downloadable file and zero Whop/Razorpay strings', async () => {
+    const res = await request(app).get('/api/products?limit=200');
+    expect(res.status).toBe(200);
+    const products = res.body.data.products as any[];
+    expect(products.length).toBeGreaterThanOrEqual(78);
+    for (const p of products) {
+      const text = `${p.title} ${p.shortDescription || ''} ${p.description} ${JSON.stringify(p.specifications || {})} ${p.deliveryInfo || ''}`.toLowerCase();
+      expect(text).not.toContain('whop');
+      expect(text).not.toContain('razorpay');
+    }
   });
 });

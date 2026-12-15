@@ -227,12 +227,12 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onNaviga
         whopPlanId: whopPlanIdInput.trim() || null,
       });
       if (res.data.success) {
-        showToast('Whop checkout redirect settings saved');
+        showToast('External checkout link settings saved');
         setEditingWhopProduct(null);
         await loadDashboardData();
       }
     } catch (err: any) {
-      showToast(err.response?.data?.message || 'Failed to save Whop redirect URL', 'error');
+      showToast(err.response?.data?.message || 'Failed to save checkout redirect link', 'error');
     }
   };
 
@@ -256,7 +256,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onNaviga
         deliveryInfo:
           newProdType === 'PHYSICAL'
             ? 'Standard courier delivery.'
-            : 'Instant digital download & license key via ApexStore or Whop checkout.',
+            : 'Instant digital download & license key via ApexStore Digital Vault.',
       });
       if (res.data.success) {
         showToast('Product created successfully');
@@ -664,7 +664,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onNaviga
                           }}
                           className="text-orange-600 hover:text-orange-800 font-semibold"
                         >
-                          {p.whopCheckoutUrl ? 'Whop Linked' : 'Set Whop URL'}
+                          {p.whopCheckoutUrl ? 'Link Configured' : 'Custom Checkout URL'}
                         </button>
                         <button
                           onClick={() => onNavigate('product-detail', { slug: p.slug })}
@@ -1027,25 +1027,25 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onNaviga
         </Modal>
       )}
 
-      {/* Modal: Whop Redirect Configuration */}
+      {/* Modal: External Checkout Link Configuration */}
       {editingWhopProduct && (
         <Modal
           isOpen={Boolean(editingWhopProduct)}
           onClose={() => setEditingWhopProduct(null)}
-          title={`Whop Checkout Redirect: ${editingWhopProduct.title}`}
-          description="Attach a live Whop Checkout URL or Plan ID (leave blank to use Whop API / Sandbox redirect)"
+          title={`Payment Link Override: ${editingWhopProduct.title}`}
+          description="Attach a custom external checkout URL or plan ID (leave blank to use dynamic gateway checkout sessions)"
         >
           <form onSubmit={handleSaveWhopConfig} className="space-y-4">
             <Input
-              label="Whop Checkout Redirect URL"
+              label="External Checkout URL"
               type="url"
               value={whopCheckoutUrlInput}
               onChange={(e) => setWhopCheckoutUrlInput(e.target.value)}
-              placeholder="https://whop.com/checkout/plan_..."
+              placeholder="https://checkout.example.com/..."
               helperText="Customers will be redirected here on checkout and returned to ApexStore confirmation."
             />
             <Input
-              label="Whop Plan ID (Optional, for Checkout Configurations API)"
+              label="Gateway Plan ID (Optional)"
               value={whopPlanIdInput}
               onChange={(e) => setWhopPlanIdInput(e.target.value)}
               placeholder="plan_xxxxxxxxxxxxx"
@@ -1055,7 +1055,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onNaviga
                 Cancel
               </Button>
               <Button type="submit" variant="primary">
-                Save Whop Redirect
+                Save Checkout Link
               </Button>
             </div>
           </form>
@@ -1068,7 +1068,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onNaviga
           isOpen={isNewProductOpen}
           onClose={() => setIsNewProductOpen(false)}
           title="Add New Digital or Store Product"
-          description="Create a Whop-ToS-compliant product with optional external Whop checkout URL"
+          description="Create a compliant product with optional external checkout redirect"
         >
           <form onSubmit={handleCreateProduct} className="space-y-3">
             <Input
@@ -1135,11 +1135,11 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onNaviga
               placeholder="Clear deliverables and license scope (no lifetime or ROI claims)"
             />
             <Input
-              label="Whop Checkout URL (Optional)"
+              label="External Checkout URL (Optional)"
               type="url"
               value={newProdWhopUrl}
               onChange={(e) => setNewProdWhopUrl(e.target.value)}
-              placeholder="https://whop.com/checkout/plan_..."
+              placeholder="https://checkout.example.com/..."
             />
             <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
               <Button type="button" variant="outline" onClick={() => setIsNewProductOpen(false)}>

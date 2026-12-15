@@ -78,31 +78,22 @@ export const orderApi = {
 
 // Payment API
 export const paymentApi = {
-  createRazorpayOrder: (orderId: string) =>
-    api.post('/payments/razorpay/create-order', { orderId }),
-  verifyPayment: (data: {
-    orderId: string;
-    razorpay_order_id?: string;
-    razorpay_payment_id?: string;
-    razorpay_signature?: string;
-    isDevTestMode?: boolean;
-  }) => api.post('/payments/razorpay/verify', data),
-  whopCreateCheckout: (orderId: string) =>
-    api.post('/payments/whop/create-checkout', { orderId }),
-  whopDirectCheckout: (data: {
+  createCheckoutSession: (orderId: string) =>
+    api.post('/payments/checkout/create-session', { orderId }),
+  directCheckout: (data: {
     productId: string;
     variantId?: string | null;
     quantity?: number;
     customerName?: string;
     customerEmail?: string;
     customerPhone?: string;
-  }) => api.post('/payments/whop/direct-checkout', data),
-  whopConfirmReturn: (data: {
+  }) => api.post('/payments/checkout/direct', data),
+  confirmCheckoutReturn: (data: {
     orderId: string;
     paymentId?: string;
     status: 'succeeded' | 'failed' | 'canceled';
     sig?: string;
-  }) => api.post('/payments/whop/confirm-return', data),
+  }) => api.post('/payments/checkout/confirm-return', data),
 };
 
 // Digital Delivery API

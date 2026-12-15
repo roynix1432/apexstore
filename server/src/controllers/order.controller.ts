@@ -36,8 +36,8 @@ const createOrderSchema = z.object({
     })
     .optional()
     .nullable(),
-  paymentProvider: z.enum(['RAZORPAY', 'SANDBOX', 'STRIPE', 'WHOP']).default('RAZORPAY'),
-  paymentMethod: z.string().default('UPI'),
+  paymentProvider: z.enum(['WHOP', 'RAZORPAY', 'SANDBOX', 'STRIPE']).default('WHOP'),
+  paymentMethod: z.string().default('HOSTED_CHECKOUT'),
   couponCode: z.string().optional().nullable(),
 });
 
@@ -135,7 +135,7 @@ export async function createOrder(req: Request, res: Response, next: NextFunctio
 
     // Execute atomic creation & inventory decrement
     const result = await prisma.$transaction(async (tx) => {
-      // 1. Decrement inventory for physical goods
+      // 1. Decrement inventory for physical goods (salesCount increments upon CAPTURED payment)
       for (const item of cart.items) {
         if (item.product.productType === ProductType.PHYSICAL && item.variantId) {
           await tx.inventory.updateMany({
@@ -143,11 +143,6 @@ export async function createOrder(req: Request, res: Response, next: NextFunctio
             data: { quantity: { decrement: item.quantity } },
           });
         }
-        // Increment product sales count
-        await tx.product.update({
-          where: { id: item.productId },
-          data: { salesCount: { increment: item.quantity } },
-        });
       }
 
       // 2. Create the Order

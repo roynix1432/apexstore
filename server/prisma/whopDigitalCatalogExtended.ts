@@ -34,6 +34,23 @@ const IMAGES = {
   team: 'https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?auto=format&fit=crop&w=1000&q=80',
 };
 
+function buildRichDescription(item: CompactDigitalInput, isSub: boolean): string {
+  const deliverablesList = item.deliverables
+    .split(',')
+    .map((s) => `• ${s.trim()}`)
+    .join('\n');
+
+  const cadenceNote = isSub
+    ? 'Billed on a transparent Monthly or Annual cycle with self-serve cancellation prior to renewal. Active access stays enabled through the remainder of your paid cycle.'
+    : 'Includes instant cryptographic APEX-LIC licensing (up to 3 active team/device activations) and 12 months of minor updates & compatibility patches.';
+
+  return [
+    `${item.description}`,
+    `\nIncluded Package Deliverables (${item.fileName} · v${item.version}):\n${deliverablesList}\n• Comprehensive README.md quickstart, ARCHITECTURE.md implementation notes & commercial LICENSE.txt`,
+    `\nFulfillment & Licensing:\n${cadenceNote} Verified encrypted checkout unlocks immediate ZIP vault downloads across redundant edge mirrors with SHA-256 archive integrity checks.`,
+  ].join('\n');
+}
+
 function toProductSpec(item: CompactDigitalInput): DigitalProductSeedSpec {
   const isSub = Boolean(item.isSubscription || item.categorySlug === 'cloud-subscriptions');
   const skuPrefix = isSub ? `SUB-EXT-${item.code}` : `DIG-EXT-${item.code}`;
@@ -52,20 +69,23 @@ function toProductSpec(item: CompactDigitalInput): DigitalProductSeedSpec {
     isFeatured: Boolean(item.isFeatured),
     isTrending: Boolean(item.isTrending),
     shortDescription: item.shortDescription,
-    description: item.description,
-    tags: Array.from(new Set([...item.tags, 'whop-ready', isSub ? 'subscription' : 'digital'])),
+    description: buildRichDescription(item, isSub),
+    tags: Array.from(new Set([...item.tags, 'instant-vault', isSub ? 'subscription' : 'digital'])),
     specifications: {
       'Included Assets': item.deliverables,
+      'Documentation': 'README Quickstart, Architecture Notes & API/Usage Guide',
+      'Archive Package': `${item.fileName} (Verified ZIP · v${item.version})`,
       'License Term': isSub
         ? 'Monthly or Annual Recurring Pass (Cancel Anytime)'
         : 'Commercial Single/Team Use (12 Months Patch Updates)',
+      'Seat Activations': isSub ? 'Active Member Seat Credentials' : 'Up to 3 Machine/Seat Activations (APEX-LIC)',
       'Download Window': isSub ? '720 hours per cycle (10 downloads)' : '72 hours signed vault access (10 downloads)',
-      'Compliance': 'Original IP — Whop ToS Compliant',
+      'Verification': 'Original Commercial IP • Verified Hosted Checkout',
     },
     returnPolicy: isSub
       ? 'Cancel anytime before renewal; active access continues until the end of the paid period.'
-      : '14-day refund guarantee if archive fails checksum verification prior to use.',
-    deliveryInfo: 'Instant Whop Checkout Redirect + verified license key & downloadable ZIP archive.',
+      : '14-day refund guarantee if archive fails integrity verification prior to download limit.',
+    deliveryInfo: 'Instant verified download link & cryptographic license key upon checkout payment.',
     ratingAvg: 0,
     ratingCount: 0,
     imageUrl: `/product-covers/${item.slug}.svg`,
@@ -303,17 +323,17 @@ const COMPACT_EXTENDED_50: CompactDigitalInput[] = [
   },
   {
     code: 32,
-    title: 'Stripe & Whop Unified Webhook Verifier Toolkit',
-    slug: 'stripe-whop-webhook-verifier-toolkit',
+    title: 'Unified Payment Webhook Verifier Toolkit',
+    slug: 'unified-payment-webhook-verifier-toolkit',
     categorySlug: 'code-templates',
     brandSlug: 'apexdigital',
     price: 2999,
     compareAt: 4499,
     isTrending: true,
     shortDescription: 'Standard Webhooks HMAC-SHA256 verification and replay-window validation helpers in TS.',
-    description: 'Drop-in cryptographic webhook verification module supporting Standard Webhooks v1 base64 signatures and constant-time checks.',
-    tags: ['webhooks', 'whop', 'security', 'typescript'],
-    deliverables: 'Standard Webhook Verifier TS + Signature Guide',
+    description: 'Drop-in cryptographic webhook verification module supporting Standard Webhooks v1 base64 signatures, tolerance window validation, idempotent event deduplication, and constant-time digest checks.',
+    tags: ['webhooks', 'hmac', 'security', 'typescript'],
+    deliverables: 'Standard Webhook Verifier TS, Replay Guard Utility, Signature Test Vectors',
     fileName: 'unified-webhook-verifier-v1.1.zip',
     version: '1.1.0',
     imageUrl: IMAGES.code2,

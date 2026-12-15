@@ -9,15 +9,10 @@ import {
   ShieldCheck,
   CreditCard,
   Zap,
-  ArrowRight,
-  CheckCircle2,
   Lock,
-  Building,
-  Smartphone,
   ExternalLink,
   AlertCircle,
 } from 'lucide-react';
-import confetti from 'canvas-confetti';
 
 interface CheckoutPageProps {
   initialParams?: Record<string, string>;
@@ -46,18 +41,14 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ initialParams = {}, 
   const [postalCode, setPostalCode] = useState(defaultAddress?.postalCode || '560038');
   const [country, setCountry] = useState(defaultAddress?.country || 'India');
 
-  // Payment Selection
-  const [paymentMethod, setPaymentMethod] = useState<'WHOP' | 'UPI' | 'CARD' | 'NETBANKING' | 'DEV_SANDBOX'>(
-    initialParams.method === 'WHOP' || initialParams.provider === 'whop' ? 'WHOP' : 'WHOP'
-  );
   const [isProcessing, setIsProcessing] = useState(false);
   const [canceledNotice, setCanceledNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (initialParams.status === 'canceled' && initialParams.orderId) {
-      setCanceledNotice('Your Whop checkout was canceled. You can review your bag or try another payment method.');
+      setCanceledNotice('Your payment checkout was canceled. Review your details below and continue whenever ready.');
       paymentApi
-        .whopConfirmReturn({ orderId: initialParams.orderId, status: 'canceled' })
+        .confirmCheckoutReturn({ orderId: initialParams.orderId, status: 'canceled' })
         .catch(() => {});
     }
   }, [initialParams.status, initialParams.orderId]);
@@ -99,18 +90,13 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ initialParams = {}, 
 
     setIsProcessing(true);
     try {
-      // 1. Create Order in Database
+      // 1. Create Order in Database (always settles via Hosted Checkout Gateway)
       const orderPayload: any = {
         customerName: customerName.trim(),
         customerEmail: customerEmail.trim(),
         customerPhone: customerPhone.trim(),
-        paymentProvider:
-          paymentMethod === 'WHOP'
-            ? 'WHOP'
-            : paymentMethod === 'DEV_SANDBOX'
-            ? 'SANDBOX'
-            : 'RAZORPAY',
-        paymentMethod,
+        paymentProvider: 'WHOP',
+        paymentMethod: 'HOSTED_CHECKOUT',
         couponCode: cart.couponCode || null,
       };
 
@@ -134,42 +120,15 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ initialParams = {}, 
 
       const createdOrder = orderRes.data.data.order;
 
-      // 2A. Whop Hosted Checkout Redirect Flow
-      if (paymentMethod === 'WHOP') {
-        const whopRes = await paymentApi.whopCreateCheckout(createdOrder.id);
-        if (!whopRes.data.success || !whopRes.data.data?.redirectUrl) {
-          throw new Error(whopRes.data.message || 'Could not initialize Whop checkout redirect');
-        }
-        await refreshCart();
-        showToast('Redirecting to Whop checkout...');
-        window.location.assign(whopRes.data.data.redirectUrl);
-        return;
+      // 2. Initialize Encrypted Hosted Checkout Session & Redirect
+      const checkoutRes = await paymentApi.createCheckoutSession(createdOrder.id);
+      if (!checkoutRes.data.success || !checkoutRes.data.data?.redirectUrl) {
+        throw new Error(checkoutRes.data.message || 'Could not initialize hosted checkout redirect');
       }
-
-      // 2B. Razorpay / Sandbox Test Verification Flow
-      if (paymentMethod === 'DEV_SANDBOX' || paymentMethod === 'UPI' || paymentMethod === 'CARD' || paymentMethod === 'NETBANKING') {
-        const verifyRes = await paymentApi.verifyPayment({
-          orderId: createdOrder.id,
-          isDevTestMode: true,
-          razorpay_payment_id: `pay_test_${Math.random().toString(36).substring(2, 10)}`,
-        });
-
-        if (verifyRes.data.success) {
-          // Trigger celebratory confetti
-          try {
-            confetti({
-              particleCount: 120,
-              spread: 70,
-              origin: { y: 0.6 },
-            });
-          } catch {}
-
-          await refreshCart();
-          showToast('Payment verified successfully! Order confirmed.');
-          onNavigate('order-confirmation', { orderId: createdOrder.id });
-          return;
-        }
-      }
+      await refreshCart();
+      showToast('Redirecting to secure checkout...');
+      window.location.assign(checkoutRes.data.data.redirectUrl);
+      return;
     } catch (err: any) {
       showToast(err.response?.data?.message || err.message || 'Checkout failed. Please retry.', 'error');
     } finally {
@@ -327,14 +286,14 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ initialParams = {}, 
             </div>
           )}
 
-          {/* Section 3: Payment Method Selection */}
+          {/* Section 3: Hosted Payment Gateway (Single Verified Gateway) */}
           <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-4 shadow-subtle">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                 <span className="w-5 h-5 rounded-full bg-slate-900 text-white flex items-center justify-center text-xs">
                   {isDigitalOnly ? '2' : '3'}
                 </span>
-                <span>Payment Method</span>
+                <span>Secure Payment Gateway</span>
               </h2>
               <span className="flex items-center gap-1 text-[11px] text-slate-500 font-medium">
                 <Lock className="w-3 h-3 text-emerald-600" />
@@ -342,131 +301,21 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ initialParams = {}, 
               </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {/* Whop Checkout Redirect */}
-              <label
-                className={`p-4 rounded-xl border flex flex-col justify-between cursor-pointer transition-all sm:col-span-2 ${
-                  paymentMethod === 'WHOP'
-                    ? 'border-orange-500 bg-orange-50/40 ring-1 ring-orange-500'
-                    : 'border-slate-200 hover:border-slate-300'
-                }`}
-              >
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                    <ExternalLink className="w-4 h-4 text-orange-600" />
-                    Whop Hosted Checkout (Redirect)
-                    <span className="text-[10px] font-bold bg-orange-100 text-orange-700 px-1.5 py-0.5 rounded">
-                      WHOP TOS VERIFIED
-                    </span>
-                  </span>
-                  <input
-                    type="radio"
-                    name="paymentMethod"
-                    checked={paymentMethod === 'WHOP'}
-                    onChange={() => setPaymentMethod('WHOP')}
-                    className="text-orange-600"
-                  />
-                </div>
-                <p className="text-[11px] text-slate-600">
-                  Redirects securely to Whop checkout and returns to your ApexStore Order Confirmation &amp; Digital Vault.
-                </p>
-              </label>
-
-              {/* UPI */}
-              <label
-                className={`p-4 rounded-xl border flex flex-col justify-between cursor-pointer transition-all ${
-                  paymentMethod === 'UPI'
-                    ? 'border-brand-600 bg-brand-50/30 ring-1 ring-brand-500'
-                    : 'border-slate-200 hover:border-slate-300'
-                }`}
-              >
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                    <Smartphone className="w-4 h-4 text-brand-600" />
-                    UPI / QR Code
-                  </span>
-                  <input
-                    type="radio"
-                    name="paymentMethod"
-                    checked={paymentMethod === 'UPI'}
-                    onChange={() => setPaymentMethod('UPI')}
-                    className="text-brand-600"
-                  />
-                </div>
-                <p className="text-[11px] text-slate-500">Google Pay, PhonePe, Paytm, CRED UPI</p>
-              </label>
-
-              {/* Cards */}
-              <label
-                className={`p-4 rounded-xl border flex flex-col justify-between cursor-pointer transition-all ${
-                  paymentMethod === 'CARD'
-                    ? 'border-brand-600 bg-brand-50/30 ring-1 ring-brand-500'
-                    : 'border-slate-200 hover:border-slate-300'
-                }`}
-              >
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                    <CreditCard className="w-4 h-4 text-purple-600" />
-                    Credit & Debit Cards
-                  </span>
-                  <input
-                    type="radio"
-                    name="paymentMethod"
-                    checked={paymentMethod === 'CARD'}
-                    onChange={() => setPaymentMethod('CARD')}
-                    className="text-brand-600"
-                  />
-                </div>
-                <p className="text-[11px] text-slate-500">Visa, Mastercard, RuPay, Amex</p>
-              </label>
-
-              {/* NetBanking */}
-              <label
-                className={`p-4 rounded-xl border flex flex-col justify-between cursor-pointer transition-all ${
-                  paymentMethod === 'NETBANKING'
-                    ? 'border-brand-600 bg-brand-50/30 ring-1 ring-brand-500'
-                    : 'border-slate-200 hover:border-slate-300'
-                }`}
-              >
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                    <Building className="w-4 h-4 text-slate-700" />
-                    Net Banking
-                  </span>
-                  <input
-                    type="radio"
-                    name="paymentMethod"
-                    checked={paymentMethod === 'NETBANKING'}
-                    onChange={() => setPaymentMethod('NETBANKING')}
-                    className="text-brand-600"
-                  />
-                </div>
-                <p className="text-[11px] text-slate-500">HDFC, ICICI, SBI, Axis, Kotak & 50+ Banks</p>
-              </label>
-
-              {/* Instant Sandbox Test Mode */}
-              <label
-                className={`p-4 rounded-xl border flex flex-col justify-between cursor-pointer transition-all ${
-                  paymentMethod === 'DEV_SANDBOX'
-                    ? 'border-emerald-600 bg-emerald-50/40 ring-1 ring-emerald-500'
-                    : 'border-slate-200 hover:border-slate-300'
-                }`}
-              >
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                    <Zap className="w-4 h-4 text-emerald-600" />
-                    Instant Sandbox Test Mode
-                  </span>
-                  <input
-                    type="radio"
-                    name="paymentMethod"
-                    checked={paymentMethod === 'DEV_SANDBOX'}
-                    onChange={() => setPaymentMethod('DEV_SANDBOX')}
-                    className="text-emerald-600"
-                  />
-                </div>
-                <p className="text-[11px] text-slate-500">Instant test verification for demo walkthroughs</p>
-              </label>
+            <div className="p-4 rounded-xl border border-brand-500 bg-brand-50/40 ring-1 ring-brand-500 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                  <CreditCard className="w-4 h-4 text-brand-600" />
+                  Encrypted Hosted Checkout
+                </span>
+                <span className="text-[10px] font-bold bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full">
+                  VERIFIED GATEWAY
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-600 leading-relaxed">
+                Supports International Cards, Apple Pay, Google Pay, UPI, NetBanking &amp; digital wallets.
+                You will be redirected to our encrypted checkout partner to complete payment before licenses
+                or downloads are unlocked.
+              </p>
             </div>
           </div>
         </div>
@@ -531,19 +380,15 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ initialParams = {}, 
               size="lg"
               isLoading={isProcessing}
               className="w-full justify-between"
-              rightIcon={<ArrowRight className="w-4 h-4" />}
+              rightIcon={<ExternalLink className="w-4 h-4" />}
             >
-              <span>Confirm & Pay</span>
+              <span>Proceed to Payment</span>
               <span>₹{cart.total.toLocaleString('en-IN')}</span>
             </Button>
 
             <div className="flex items-center justify-center gap-1.5 text-[11px] text-slate-400 text-center pt-2">
               <ShieldCheck className="w-4 h-4 text-emerald-500" />
-              <span>
-                {paymentMethod === 'WHOP'
-                  ? 'Whop Redirect Checkout + HMAC Return Verification'
-                  : 'Razorpay Verified Payment Gateway'}
-              </span>
+              <span>Hosted Encrypted Checkout • Verified Payment Fulfillment</span>
             </div>
           </div>
         </div>

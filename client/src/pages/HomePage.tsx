@@ -145,7 +145,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
           <div className="mt-12 pt-8 border-t border-white/10 grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs text-slate-300">
             <div className="flex items-center gap-2.5">
               <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-              <span>Razorpay & UPI Verified</span>
+              <span>Verified Hosted Checkout Gateway</span>
             </div>
             <div className="flex items-center gap-2.5">
               <Zap className="w-4 h-4 text-blue-400 shrink-0" />

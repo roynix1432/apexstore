@@ -110,38 +110,33 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug, onNa
     await addToCart(product.id, selectedVariant?.id, quantity);
   };
 
-  const handleBuyNow = async () => {
+  const handleBuyNowCheckout = async () => {
     if (isOutOfStock) return;
-    await addToCart(product.id, selectedVariant?.id, quantity);
-    onNavigate('checkout');
-  };
-
-  const handleWhopRedirectCheckout = async () => {
-    if (isOutOfStock) return;
-    // If guest user has no email yet, add to bag and route to checkout with Whop preselected
-    if (!user) {
-      await addToCart(product.id, selectedVariant?.id, quantity);
-      onNavigate('checkout', { method: 'WHOP' });
+    // Signed-in digital/subscription buyers jump straight to hosted payment gateway;
+    // guests & physical orders route to CheckoutPage to capture email/shipping first.
+    if (!isPhysical && user) {
+      setIsWhopRedirecting(true);
+      try {
+        const res = await paymentApi.directCheckout({
+          productId: product.id,
+          variantId: selectedVariant?.id || null,
+          quantity,
+        });
+        if (res.data.success && res.data.data?.redirectUrl) {
+          showToast('Redirecting to secure checkout...');
+          window.location.assign(res.data.data.redirectUrl);
+          return;
+        }
+        throw new Error('Could not initialize hosted checkout URL');
+      } catch (err: any) {
+        showToast(err.response?.data?.message || err.message || 'Checkout redirect failed', 'error');
+        setIsWhopRedirecting(false);
+      }
       return;
     }
 
-    setIsWhopRedirecting(true);
-    try {
-      const res = await paymentApi.whopDirectCheckout({
-        productId: product.id,
-        variantId: selectedVariant?.id || null,
-        quantity,
-      });
-      if (res.data.success && res.data.data?.redirectUrl) {
-        showToast('Redirecting to Whop checkout...');
-        window.location.assign(res.data.data.redirectUrl);
-        return;
-      }
-      throw new Error('Could not initialize Whop checkout URL');
-    } catch (err: any) {
-      showToast(err.response?.data?.message || err.message || 'Whop redirect failed', 'error');
-      setIsWhopRedirecting(false);
-    }
+    await addToCart(product.id, selectedVariant?.id, quantity);
+    onNavigate('checkout');
   };
 
   return (
@@ -223,7 +218,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug, onNa
               <div className="absolute top-4 left-4">
                 <Badge variant="solid-indigo">
                   <Zap className="w-3 h-3 mr-1" />
-                  WHOP-COMPLIANT PASS
+                  RECURRING DIGITAL PASS
                 </Badge>
               </div>
             )}
@@ -299,7 +294,9 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug, onNa
                 )}
               </div>
               <p className="text-[11px] text-slate-500 mt-1">
-                Inclusive of 18% GST. Free shipping across India on orders over ₹999.
+                {isPhysical
+                  ? 'Inclusive of 18% GST. Free express shipping on orders over ₹999.'
+                  : 'Inclusive of 18% GST. Secure hosted payment unlocks vault downloads & license keys.'}
               </p>
             </div>
 
@@ -368,10 +365,34 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug, onNa
             </div>
           )}
 
-          {/* Description */}
-          <div className="pt-2 text-sm text-slate-600 leading-relaxed space-y-2">
+          {/* Detailed Overview */}
+          <div className="pt-2 text-sm text-slate-600 leading-relaxed space-y-2 whitespace-pre-line">
             <p>{product.description}</p>
           </div>
+
+          {/* Included Digital Package Breakdown */}
+          {!isPhysical && product.files && product.files.length > 0 && (
+            <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-4 space-y-2.5 text-xs">
+              <p className="font-bold text-slate-900 uppercase tracking-wider text-[11px]">
+                Included Package &amp; Verified Vault Delivery
+              </p>
+              {product.files.map((f) => (
+                <div key={f.id} className="flex flex-wrap items-center justify-between gap-2 text-slate-700 bg-white border border-slate-200 rounded-lg px-3 py-2">
+                  <span className="font-mono font-semibold text-slate-900 truncate">{f.title}</span>
+                  <div className="flex items-center gap-2 text-[11px] text-slate-500">
+                    <span>v{f.version}</span>
+                    <span>•</span>
+                    <span>{f.fileSize}</span>
+                    <span>•</span>
+                    <span>{f.maxDownloads} downloads / {f.downloadExpiryHours}h window</span>
+                  </div>
+                </div>
+              ))}
+              <p className="text-[11px] text-slate-500">
+                Includes unique <span className="font-mono font-semibold text-slate-700">APEX-LIC</span> license key (up to 3 activations) unlocked immediately once hosted payment settles.
+              </p>
+            </div>
+          )}
 
           {/* Quantity & CTA Buttons */}
           <div className="space-y-3 pt-4 border-t border-slate-200">
@@ -424,31 +445,20 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug, onNa
               </button>
             </div>
 
-            {/* Instant Buy Now Button */}
+            {/* Single Hosted Payment Gateway Checkout CTA */}
             <Button
               variant="primary"
               size="lg"
               disabled={isOutOfStock}
-              onClick={handleBuyNow}
+              isLoading={isWhopRedirecting}
+              onClick={handleBuyNowCheckout}
+              rightIcon={<ExternalLink className="w-4 h-4" />}
               className="w-full h-11 font-semibold"
             >
-              {isPhysical ? 'Buy Now with 1-Click Checkout' : 'Buy Now & Download Immediately'}
+              {isPhysical
+                ? `Buy Now & Proceed to Checkout — ₹${currentPrice.toLocaleString('en-IN')}`
+                : `Buy Now & Pay Securely — ₹${currentPrice.toLocaleString('en-IN')}`}
             </Button>
-
-            {/* Whop Hosted Checkout Redirect Button */}
-            {!isPhysical && (
-              <Button
-                variant="outline"
-                size="lg"
-                disabled={isOutOfStock}
-                isLoading={isWhopRedirecting}
-                onClick={handleWhopRedirectCheckout}
-                rightIcon={<ExternalLink className="w-4 h-4 text-orange-600" />}
-                className="w-full h-11 font-semibold border-orange-300 text-orange-700 hover:bg-orange-50"
-              >
-                Checkout via Whop Redirect
-              </Button>
-            )}
           </div>
 
           {/* Delivery & Trust Badges */}

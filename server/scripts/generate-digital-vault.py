@@ -26,7 +26,7 @@ def build_pdf_bytes(title: str, subtitle: str, sections: list[tuple[str, list[st
     lines: list[tuple[str, int, str]] = [
         ("F2", 20, title),
         ("F1", 11, subtitle),
-        ("F1", 10, "Published by ApexDigital Studio | Whop-ToS Compliant Commercial Edition"),
+        ("F1", 10, "Published by ApexDigital Studio | Commercial Verified Digital Edition"),
         ("F1", 10, "-" * 72),
     ]
     for heading, body_lines in sections:
@@ -139,7 +139,7 @@ Permitted Use:
 Restrictions:
 - Do not redistribute, resell, sub-license, or publish the raw archive on template marketplaces.
 - All intellectual property belongs to ApexDigital Studio / respective original authors.
-- Compliant with Whop Terms of Service and standard commercial software licensing.
+- Governed by ApexStore Commercial Digital Software License terms.
 """
 
 
@@ -344,10 +344,11 @@ def main() -> None:
     b12 = write_zip(
         "webhook-inspector-mock-app-v1.4.zip",
         {
-            "README.md": "# Webhook Inspector & Local Mock Server Toolkit v1.4.0\n\nTest Whop, Razorpay, and Stripe webhooks locally before deploying.\n",
+            "README.md": "# Webhook Inspector & Local Mock Server Toolkit v1.4.0\n\nTest Standard Webhooks v1, payment gateway settlement, and custom JSON webhook payloads locally before deploying.\n",
             "LICENSE.txt": license_text("Webhook Inspector & Local Mock Server Toolkit"),
+            "ARCHITECTURE.md": "# Webhook Inspector Architecture\n\nIncludes HTTP dev listener, raw-body capture, replay protection timestamp checks, and HMAC-SHA256 verification examples.\n",
             "src/mockServer.ts": "import http from 'http';\nexport function startMockServer(port = 4040) {\n  return http.createServer((req, res) => {\n    res.writeHead(200, { 'Content-Type': 'application/json' });\n    res.end(JSON.stringify({ received: true, path: req.url }));\n  }).listen(port);\n}\n",
-            "presets/whop-payment-succeeded.json": json.dumps({"action": "payment.succeeded", "data": {"id": "pay_mock_123", "status": "succeeded"}}, indent=2),
+            "presets/payment-succeeded.json": json.dumps({"type": "payment.succeeded", "api_version": "v1", "data": {"id": "pay_mock_123", "status": "paid"}}, indent=2),
         },
     )
     manifest["webhook-inspector-mock-app-v1.4.zip"] = {"bytes": b12, "human": human_size(b12)}
@@ -508,9 +509,36 @@ def main() -> None:
     )
     manifest["dev-architecture-community-pass-v1.0.zip"] = {"bytes": b20, "human": human_size(b20)}
 
+    # 21. Apex Cloud API & AI Studio Pass Onboarding Kit (Product #6 in seed.ts)
+    b_api_pass = write_zip(
+        "apex-cloud-api-pass-v1.0.zip",
+        {
+            "README.md": "# Apex Cloud API & AI Studio Pass SDK v1.0.0\n\nTypeScript client SDK, exponential retry backoff utility, and rate-limit header parser.\n",
+            "ARCHITECTURE.md": "# SDK Architecture\n\n1. Supply your issued API credential via environment variable APEX_API_KEY.\n2. Automatic retries apply jittered backoff only on 429/5xx transient responses.\n",
+            "LICENSE.txt": license_text("Apex Cloud API & AI Studio Pass", "Active Monthly or Annual Subscription Term"),
+            "src/client.ts": "export interface RequestOpts { path: string; method?: string; body?: unknown }\nexport async function callApexApi(baseUrl: string, apiKey: string, opts: RequestOpts) {\n  return fetch(baseUrl + opts.path, { method: opts.method || 'GET', headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' }, body: opts.body ? JSON.stringify(opts.body) : undefined });\n}\n",
+        },
+    )
+    manifest["apex-cloud-api-pass-v1.0.zip"] = {"bytes": b_api_pass, "human": human_size(b_api_pass)}
+
     manifest_path = BASE_DIR / "manifest.json"
     manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     print(f"Generated {len(manifest)} core digital packages in {BASE_DIR}")
+
+
+def build_architecture_doc(title: str, deliver_path: str) -> str:
+    return f"""# {title} — Engineering Architecture & Quickstart
+
+## Package Contents
+- `README.md`: Setup, prerequisites, and integration notes
+- `{deliver_path}`: Core implementation module / template artifact
+- `LICENSE.txt`: Commercial software terms (up to 3 active team/device activations)
+
+## Quickstart Verification
+1. Unpack this archive inside your project workspace (`unzip <archive>.zip -d ./vendor/`).
+2. Inspect `{deliver_path}` and adapt tokens, environment variables, or schema names to your app.
+3. Run your project typecheck and unit test suite before deploying to staging or production.
+"""
 
 
 def build_wav_bytes(freq_hz: float, duration_ms: int = 180, amplitude: float = 0.35) -> bytes:
@@ -561,7 +589,7 @@ def build_cube_lut(title: str, warmth: float = 0.04, contrast: float = 1.08) -> 
 
 
 def generate_extended_50() -> None:
-    """Generate 50 additional Whop-ToS compliant digital packages (#21-#70) and merge manifest."""
+    """Generate 50 additional commercial digital packages (#21-#70) and merge manifest."""
     manifest_path = BASE_DIR / "manifest.json"
     manifest: dict[str, dict[str, str | int]] = (
         json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.exists() else {}
@@ -590,10 +618,11 @@ def generate_extended_50() -> None:
 
     for fname, title, code_name, code_body in ui_specs:
         sz = write_zip(fname, {
-            "README.md": f"# {title}\n\nOriginal UI & TypeScript asset bundle. 12 months patch updates included.\n",
+            "README.md": f"# {title}\n\n## Overview\nProduction-ready React TSX & design token package.\n\n## Quickstart\nCopy files from `src/` and `tokens/` into your Tailwind + TypeScript workspace.\n",
+            "ARCHITECTURE.md": build_architecture_doc(title, f"src/{code_name}"),
             "LICENSE.txt": license_text(title),
             f"src/{code_name}": code_body,
-            "tokens/theme.tokens.json": json.dumps({"$schema": "https://tr.designtokens.org/format/", "brand": title}, indent=2),
+            "tokens/theme.tokens.json": json.dumps({"$schema": "https://tr.designtokens.org/format/", "brand": title, "radii": {"card": "12px", "pill": "9999px"}}, indent=2),
         })
         manifest[fname] = {"bytes": sz, "human": human_size(sz)}
 
@@ -611,7 +640,7 @@ def generate_extended_50() -> None:
     code_specs = [
         ("saas-rbac-prisma-starter-v2.0.zip", "Multi-Tenant SaaS RBAC Backend Starter", "src/rbacMiddleware.ts",
          "export function requireOrgRole(allowed: string[], userRole: string): boolean {\n  return allowed.includes(userRole);\n}\n"),
-        ("unified-webhook-verifier-v1.1.zip", "Stripe & Whop Unified Webhook Verifier Toolkit", "src/verifySignature.ts",
+        ("unified-webhook-verifier-v1.1.zip", "Unified Payment Webhook Verifier Toolkit", "src/verifySignature.ts",
          "import crypto from 'crypto';\nexport function verifyStandardHmac(secret: string, id: string, ts: string, raw: string, sig: string): boolean {\n  const expected = crypto.createHmac('sha256', secret).update(`${id}.${ts}.${raw}`).digest('base64');\n  return sig.includes(expected);\n}\n"),
         ("pg-audit-triggers-v1.2.zip", "PostgreSQL Audit Trail & Soft-Delete Trigger Kit", "migrations/001_audit_trigger.sql",
          "CREATE TABLE IF NOT EXISTS audit_events (id bigserial PRIMARY KEY, tbl text NOT NULL, op text NOT NULL, changed_at timestamptz DEFAULT now());\n"),
@@ -637,7 +666,8 @@ def generate_extended_50() -> None:
 
     for fname, title, code_name, code_body in code_specs:
         sz = write_zip(fname, {
-            "README.md": f"# {title}\n\nClean production template module. Whop-ToS compliant original software.\n",
+            "README.md": f"# {title}\n\n## Overview\nProduction TypeScript/Python/SQL module ready for integration.\n\n## Included File\n- `{code_name}`\n",
+            "ARCHITECTURE.md": build_architecture_doc(title, code_name),
             "LICENSE.txt": license_text(title),
             code_name: code_body,
         })
@@ -668,7 +698,8 @@ def generate_extended_50() -> None:
 
     for fname, title, code_name, code_body in devops_specs:
         sz = write_zip(fname, {
-            "README.md": f"# {title}\n\nVerified defensive/DevOps engineering bundle. No offensive tooling.\n",
+            "README.md": f"# {title}\n\nVerified defensive/DevOps engineering bundle ready for staging and production teams.\n",
+            "ARCHITECTURE.md": build_architecture_doc(title, code_name),
             "LICENSE.txt": license_text(title),
             code_name: code_body,
         })
@@ -699,11 +730,12 @@ def generate_extended_50() -> None:
 
     for fname, title, extra_name, extra_body in docs_and_media_specs:
         pdf_bytes = build_pdf_bytes(title, "Original Engineering & Creator Edition", [
-            ("1. Overview", ["Actionable checklists, structured templates, and source examples.", "Whop ToS compliant educational and productivity resource."]),
+            ("1. Overview", ["Actionable checklists, structured templates, and source examples.", "Built for clear commercial and internal engineering team adoption."]),
             ("2. Usage License", ["Permitted for internal team or personal client projects under 12-month update terms."]),
         ])
         sz = write_zip(fname, {
-            "README.md": f"# {title}\n\nIncludes printable PDF guide and editable source files.\n",
+            "README.md": f"# {title}\n\nIncludes printable PDF guide (`Guide.pdf`) and editable source assets (`{extra_name}`).\n",
+            "ARCHITECTURE.md": build_architecture_doc(title, extra_name),
             "LICENSE.txt": license_text(title),
             "Guide.pdf": pdf_bytes,
             extra_name: extra_body,

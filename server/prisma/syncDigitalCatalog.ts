@@ -24,6 +24,22 @@ async function main() {
   let created = 0;
   let updated = 0;
 
+  // Remove old renamed slug if present and zero orders reference it
+  const legacyWebhook = await prisma.product.findUnique({
+    where: { slug: 'stripe-whop-webhook-verifier-toolkit' },
+    select: { id: true },
+  });
+  if (legacyWebhook) {
+    const orderRefs = await prisma.orderItem.count({ where: { productId: legacyWebhook.id } });
+    if (orderRefs === 0) {
+      await prisma.productImage.deleteMany({ where: { productId: legacyWebhook.id } });
+      await prisma.productFile.deleteMany({ where: { productId: legacyWebhook.id } });
+      await prisma.inventory.deleteMany({ where: { variant: { productId: legacyWebhook.id } } });
+      await prisma.productVariant.deleteMany({ where: { productId: legacyWebhook.id } });
+      await prisma.product.delete({ where: { id: legacyWebhook.id } });
+    }
+  }
+
   for (const spec of WHOP_COMPLIANT_DIGITAL_PRODUCTS) {
     const categoryId = catMap.get(spec.categorySlug);
     const brandId = brandMap.get(spec.brandSlug);
@@ -190,6 +206,65 @@ async function main() {
       ],
     },
   ];
+
+  // Also sync covers, rich copy, and downloadable SDK archive for seed.ts core products
+  const saasProd = await prisma.product.findUnique({ where: { slug: 'fullstack-cloud-saas-engine-monorepo' }, select: { id: true } });
+  if (saasProd) {
+    await prisma.product.update({
+      where: { id: saasProd.id },
+      data: {
+        description:
+          'Ship your next B2B or B2C SaaS in days. Complete with multi-tenant auth, hosted payment gateway integration, RBAC, background jobs, automated CI/CD pipeline, and analytics dashboards.\n\nIncluded Package (saas-starter-monorepo-master.tar.gz · v3.1.0):\n• Full TypeScript Express + Prisma + React monorepo skeleton with Docker setup\n• Pre-configured RBAC guards, Redis queue helpers, and commercial software license',
+        specifications: {
+          Stack: 'Node.js 22, Express, TypeScript, Prisma, React, Vite',
+          Authentication: 'JWT, Refresh tokens, OAuth2 session architecture',
+          Billing: 'Hosted Payment Gateway Checkout & Webhook Settlement',
+          Database: 'PostgreSQL with connection pooling & Redis Cache',
+          'Archive Package': 'saas-starter-monorepo-master.tar.gz (v3.1.0)',
+          'Seat Activations': 'Up to 3 Machine/Seat Activations (APEX-LIC)',
+        },
+      },
+    });
+  }
+
+  const apiPassProd = await prisma.product.findUnique({
+    where: { slug: 'apex-cloud-api-ai-studio-pass' },
+    include: { files: true },
+  });
+  if (apiPassProd) {
+    await prisma.product.update({
+      where: { id: apiPassProd.id },
+      data: {
+        description:
+          'Dedicated high-throughput developer API pass featuring priority server execution, 99.99% uptime SLA, 100k API calls per billing cycle, SDK quickstart ZIP, and real-time usage telemetry.\n\nIncluded Package (apex-cloud-api-pass-v1.0.zip · v1.0.0):\n• TypeScript API client SDK wrapper, retry backoff helper & webhook parser\n• Architecture onboarding guide and transparent Monthly / Annual billing terms',
+        shortDescription: 'High-throughput developer API pass, neural endpoint SDK kit, and dedicated engineering support.',
+        deliveryInfo: 'Instant API credential activation & onboarding SDK ZIP download.',
+        returnPolicy: 'Cancel anytime prior to renewal. Active cycle quota remains available until period end.',
+        specifications: {
+          'Monthly Quota': '100,000 requests included per billing cycle',
+          SLA: '99.99% Guaranteed uptime',
+          'Included SDK': 'apex-cloud-api-pass-v1.0.zip (TS SDK + Retry Client)',
+          Cancellation: 'Cancel anytime prior to next renewal',
+          Support: 'Private priority ticket channel & engineering onboarding',
+        },
+      },
+    });
+    if (apiPassProd.files.length === 0) {
+      await prisma.productFile.create({
+        data: {
+          productId: apiPassProd.id,
+          title: 'apex-cloud-api-pass-v1.0.zip',
+          fileUrl: '/digital-vault/apex-cloud-api-pass-v1.0.zip',
+          fileSize: vaultManifest['apex-cloud-api-pass-v1.0.zip']?.human || '2.0 KB',
+          fileType: 'application/zip',
+          version: '1.0.0',
+          maxDownloads: 10,
+          downloadExpiryHours: 720,
+          isProtected: true,
+        },
+      });
+    }
+  }
 
   for (const item of extraCoverUpdates) {
     const prod = await prisma.product.findUnique({ where: { slug: item.slug }, select: { id: true } });

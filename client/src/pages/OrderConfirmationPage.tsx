@@ -41,30 +41,30 @@ export const OrderConfirmationPage: React.FC<OrderConfirmationPageProps> = ({
       try {
         const returnPaymentId = params.payment_id || params.payment || params.receipt_id;
         const returnStatus = params.status || params.checkout_status;
-        if (params.provider === 'whop') {
+        if (params.provider === 'gateway' || params.provider === 'whop') {
           const status = (returnStatus || 'succeeded') as 'succeeded' | 'failed' | 'canceled';
           if (status !== 'succeeded') {
-            await paymentApi.whopConfirmReturn({
+            await paymentApi.confirmCheckoutReturn({
               orderId,
               paymentId: returnPaymentId,
               status,
             });
-            setReturnError('Your Whop checkout was canceled or did not succeed.');
+            setReturnError('Your checkout session was canceled or did not complete.');
             setIsLoading(false);
             return;
           }
 
           if (returnStatus || returnPaymentId || params.sig) {
-            await paymentApi.whopConfirmReturn({
+            await paymentApi.confirmCheckoutReturn({
               orderId,
               paymentId: returnPaymentId,
               status: 'succeeded',
               sig: params.sig,
             });
           } else {
-            // Bare return redirect without query params: probe backend/Whop payment lookup safely
+            // Bare return redirect without query params: verify settled payment via backend
             try {
-              await paymentApi.whopConfirmReturn({
+              await paymentApi.confirmCheckoutReturn({
                 orderId,
                 status: 'succeeded',
               });

@@ -45,6 +45,7 @@ function parseLocationRoute(): { page: string; params: Record<string, string> } 
     'shop',
     'cart',
     'checkout',
+    'gateway-checkout',
     'whop-checkout',
     'order-confirmation',
     'account',
@@ -126,7 +127,7 @@ export function AppContent() {
         )}
         {currentPage === 'cart' && <CartPage onNavigate={navigate} />}
         {currentPage === 'checkout' && <CheckoutPage initialParams={navParams} onNavigate={navigate} />}
-        {currentPage === 'whop-checkout' && (
+        {(currentPage === 'gateway-checkout' || currentPage === 'whop-checkout') && (
           <WhopCheckoutPage params={navParams} onNavigate={navigate} />
         )}
         {currentPage === 'order-confirmation' && (
