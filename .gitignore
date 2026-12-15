@@ -10,3 +10,5 @@ prisma/*.db
 prisma/*.db-journal
 .netlify/
 .neon
+__pycache__/
+*.py[cod]

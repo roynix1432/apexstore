@@ -11,6 +11,9 @@ import tarfile
 import zipfile
 from pathlib import Path
 from vault_rich_assets import CUSTOM_RICH_PACKAGES, make_pkg_files
+from vault_rich_assets_ui import UI_RICH_PACKAGES
+from vault_rich_assets_backend import BACKEND_RICH_PACKAGES
+from vault_rich_assets_docs_subs import build_docs_and_subs_packages
 
 BASE_DIR = Path(__file__).resolve().parent.parent / "uploads" / "digital-vault"
 BASE_DIR.mkdir(parents=True, exist_ok=True)
@@ -106,12 +109,16 @@ def build_pdf_bytes(title: str, subtitle: str, sections: list[tuple[str, list[st
     return buf.getvalue()
 
 
-def write_zip(filename: str, files: dict[str, str | bytes]) -> int:
+def _merge_rich_files(filename: str, base_files: dict[str, str | bytes]) -> dict[str, str | bytes]:
     if filename in CUSTOM_RICH_PACKAGES:
-        merged = {k: v for k, v in files.items() if k in ("README.md", "ARCHITECTURE.md", "LICENSE.txt")}
+        merged = {k: v for k, v in base_files.items() if k in ("README.md", "ARCHITECTURE.md", "LICENSE.txt")}
         merged.update(CUSTOM_RICH_PACKAGES[filename])
-    else:
-        merged = dict(files)
+        return merged
+    return dict(base_files)
+
+
+def write_zip(filename: str, files: dict[str, str | bytes]) -> int:
+    merged = _merge_rich_files(filename, files)
     path = BASE_DIR / filename
     with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         for arcname, content in merged.items():
@@ -121,9 +128,10 @@ def write_zip(filename: str, files: dict[str, str | bytes]) -> int:
 
 
 def write_targz(filename: str, files: dict[str, str | bytes]) -> int:
+    merged = _merge_rich_files(filename, files)
     path = BASE_DIR / filename
     with tarfile.open(path, "w:gz") as tf:
-        for arcname, content in files.items():
+        for arcname, content in merged.items():
             data = content.encode("utf-8") if isinstance(content, str) else content
             info = tarfile.TarInfo(name=arcname)
             info.size = len(data)
@@ -816,6 +824,13 @@ def generate_extended_50() -> None:
     print(f"Generated {len(manifest)} total genuine digital packages in {BASE_DIR}")
 
 
+def register_all_rich_packages() -> None:
+    CUSTOM_RICH_PACKAGES.update(UI_RICH_PACKAGES)
+    CUSTOM_RICH_PACKAGES.update(BACKEND_RICH_PACKAGES)
+    CUSTOM_RICH_PACKAGES.update(build_docs_and_subs_packages(build_pdf_bytes, license_text))
+
+
 if __name__ == "__main__":
+    register_all_rich_packages()
     main()
     generate_extended_50()

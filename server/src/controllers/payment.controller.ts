@@ -572,12 +572,22 @@ export async function confirmWhopReturn(req: Request, res: Response, next: NextF
             verifiedTxId = paymentObj.id || paymentId;
           }
         }
-      } else if (env.WHOP_COMPANY_ID) {
-        const listRes = await fetch(
-          `${getWhopApiBaseUrl()}/payments?account_id=${encodeURIComponent(env.WHOP_COMPANY_ID)}&first=25`,
-          { headers: { Authorization: `Bearer ${env.WHOP_API_KEY}` } },
-        );
-        if (listRes.ok) {
+      } else {
+        const listQueries = [
+          ...(env.WHOP_COMPANY_ID
+            ? [
+                `company_id=${encodeURIComponent(env.WHOP_COMPANY_ID)}&first=25`,
+                `account_id=${encodeURIComponent(env.WHOP_COMPANY_ID)}&first=25`,
+              ]
+            : []),
+          'first=25',
+        ];
+
+        for (const qs of listQueries) {
+          const listRes = await fetch(`${getWhopApiBaseUrl()}/payments?${qs}`, {
+            headers: { Authorization: `Bearer ${env.WHOP_API_KEY}` },
+          });
+          if (!listRes.ok) continue;
           const listJson = (await listRes.json()) as {
             data?: Array<{
               id?: string;
@@ -591,11 +601,13 @@ export async function confirmWhopReturn(req: Request, res: Response, next: NextF
             const isPaid = p.status === 'paid' || p.substatus === 'succeeded';
             const byOrder = p.metadata?.order_id === order.id;
             const byCheckout = paymentId.startsWith('ch_') && p.checkout_configuration?.id === paymentId;
-            return isPaid && (byOrder || byCheckout);
+            const byDirectId = p.id === paymentId;
+            return isPaid && (byOrder || byCheckout || byDirectId);
           });
           if (matched?.id) {
             verified = true;
             verifiedTxId = matched.id;
+            break;
           }
         }
       }

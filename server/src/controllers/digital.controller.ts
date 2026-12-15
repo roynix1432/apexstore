@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import { PaymentStatus } from '@prisma/client';
 import { prisma } from '../config/db';
 import { AppError } from '../middleware/errorHandler';
 import path from 'path';
@@ -82,6 +83,10 @@ export async function downloadFileByToken(req: Request, res: Response, next: Nex
       return next(new AppError('Invalid or expired download link.', 404));
     }
 
+    if (permission.order.paymentStatus !== PaymentStatus.CAPTURED) {
+      return next(new AppError('Order payment has not been captured yet.', 403));
+    }
+
     if (new Date() > permission.expiresAt) {
       return next(new AppError('This download link has expired. Please contact support.', 403));
     }
@@ -95,38 +100,40 @@ export async function downloadFileByToken(req: Request, res: Response, next: Nex
       );
     }
 
-    // Increment download count
+    // Locate target file securely inside uploads/digital-vault before incrementing download count
+    const baseDir = path.join(env.UPLOAD_DIR, 'digital-vault');
+    const filename = path.basename(permission.productFile.fileUrl);
+    const targetPath = path.join(baseDir, filename);
+
+    if (!fs.existsSync(targetPath)) {
+      console.error('Digital vault archive missing on disk:', { targetPath, uploadDir: env.UPLOAD_DIR, filename });
+      return next(new AppError('Digital product archive unavailable on delivery storage. Please contact support.', 404));
+    }
+
     await prisma.downloadPermission.update({
       where: { id: permission.id },
       data: { downloadsCount: { increment: 1 } },
     });
 
-    // Locate target file securely inside uploads/digital-vault
-    const baseDir = path.join(env.UPLOAD_DIR, 'digital-vault');
-    const filename = path.basename(permission.productFile.fileUrl);
-    const targetPath = path.join(baseDir, filename);
+    const rawName = (permission.productFile.title || filename).replace(/[^a-zA-Z0-9._-]/g, '_');
+    const downloadName = rawName.endsWith('.zip') || rawName.endsWith('.tar.gz') ? rawName : filename;
+    const contentType = filename.endsWith('.tar.gz')
+      ? 'application/gzip'
+      : filename.endsWith('.zip')
+      ? 'application/zip'
+      : permission.productFile.fileType || 'application/octet-stream';
 
-    if (fs.existsSync(targetPath)) {
-      res.setHeader('Content-Disposition', `attachment; filename="${permission.productFile.title || filename}"`);
-      res.setHeader('Content-Type', permission.productFile.fileType || 'application/octet-stream');
-      const stats = await fs.promises.stat(targetPath);
-      if (stats.size <= 5 * 1024 * 1024) {
-        const buffer = await fs.promises.readFile(targetPath);
-        return res.status(200).send(buffer);
-      }
-      const fileStream = fs.createReadStream(targetPath);
-      return fileStream.pipe(res);
+    res.setHeader('Content-Disposition', `attachment; filename="${downloadName}"`);
+    res.setHeader('Content-Type', contentType);
+    res.setHeader('Cache-Control', 'private, no-store');
+
+    const stats = await fs.promises.stat(targetPath);
+    if (stats.size <= 5 * 1024 * 1024) {
+      const buffer = await fs.promises.readFile(targetPath);
+      return res.status(200).send(buffer);
     }
-
-    // Fallback stream for generated demo digital assets
-    res.setHeader(
-      'Content-Disposition',
-      `attachment; filename="${permission.productFile.title.replace(/[^a-zA-Z0-9.-]/g, '_')}.txt"`
-    );
-    res.setHeader('Content-Type', 'text/plain');
-    res.send(
-      `ApexStore Digital Product Delivery\nAsset: ${permission.productFile.title}\nVersion: ${permission.productFile.version}\nOrder: ${permission.order.orderNumber}\nLicensed to user: ${permission.userId}\nDelivery Token: ${permission.token}\n`
-    );
+    const fileStream = fs.createReadStream(targetPath);
+    return fileStream.pipe(res);
   } catch (error) {
     next(error);
   }

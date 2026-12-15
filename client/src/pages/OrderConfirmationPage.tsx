@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { orderApi, paymentApi } from '../services/api';
+import { useCart } from '../context/CartContext';
 import { Button } from '../components/ui/Button';
 import {
   CheckCircle2,
@@ -10,6 +11,7 @@ import {
   ArrowRight,
   ShieldCheck,
   AlertCircle,
+  RefreshCw,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 
@@ -24,11 +26,61 @@ export const OrderConfirmationPage: React.FC<OrderConfirmationPageProps> = ({
   params = {},
   onNavigate,
 }) => {
+  const { refreshCart } = useCart();
   const [order, setOrder] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isVerifyingPending, setIsVerifyingPending] = useState(false);
   const [returnError, setReturnError] = useState<string | null>(null);
 
+  const returnPaymentId = params.payment_id || params.payment || params.receipt_id || params.checkout_id;
+  const returnStatus = params.status || params.checkout_status;
+
+  async function syncOrderState(attemptReturnConfirm: boolean) {
+    if (attemptReturnConfirm && (params.provider === 'gateway' || params.provider === 'whop')) {
+      const status = (returnStatus || 'succeeded') as 'succeeded' | 'failed' | 'canceled';
+      if (status !== 'succeeded') {
+        await paymentApi.confirmCheckoutReturn({
+          orderId,
+          paymentId: returnPaymentId,
+          status,
+        });
+        setReturnError('Your checkout session was canceled or did not complete.');
+        return null;
+      }
+
+      try {
+        await paymentApi.confirmCheckoutReturn({
+          orderId,
+          paymentId: returnPaymentId,
+          status: 'succeeded',
+          sig: params.sig,
+        });
+      } catch (err: any) {
+        if (params.sig) {
+          throw err;
+        }
+      }
+    }
+
+    const res = await orderApi.getById(orderId);
+    if (res.data.success) {
+      const loaded = res.data.data;
+      setOrder(loaded);
+      if (loaded.paymentStatus === 'CAPTURED') {
+        await refreshCart().catch(() => {});
+        try {
+          confetti({ particleCount: 90, spread: 70, origin: { y: 0.6 } });
+        } catch {}
+      }
+      return loaded;
+    }
+    return null;
+  }
+
   useEffect(() => {
+    let cancelled = false;
+    let pollTimer: number | undefined;
+
     async function confirmAndLoadOrder() {
       if (!orderId) {
         setIsLoading(false);
@@ -39,58 +91,55 @@ export const OrderConfirmationPage: React.FC<OrderConfirmationPageProps> = ({
       setReturnError(null);
 
       try {
-        const returnPaymentId = params.payment_id || params.payment || params.receipt_id;
-        const returnStatus = params.status || params.checkout_status;
-        if (params.provider === 'gateway' || params.provider === 'whop') {
-          const status = (returnStatus || 'succeeded') as 'succeeded' | 'failed' | 'canceled';
-          if (status !== 'succeeded') {
-            await paymentApi.confirmCheckoutReturn({
-              orderId,
-              paymentId: returnPaymentId,
-              status,
-            });
-            setReturnError('Your checkout session was canceled or did not complete.');
-            setIsLoading(false);
-            return;
-          }
+        const loaded = await syncOrderState(true);
+        if (cancelled) return;
+        setIsLoading(false);
 
-          if (returnStatus || returnPaymentId || params.sig) {
-            await paymentApi.confirmCheckoutReturn({
-              orderId,
-              paymentId: returnPaymentId,
-              status: 'succeeded',
-              sig: params.sig,
-            });
-          } else {
-            // Bare return redirect without query params: verify settled payment via backend
-            try {
-              await paymentApi.confirmCheckoutReturn({
-                orderId,
-                status: 'succeeded',
-              });
-            } catch {
-              // Fall back to GET /orders/:id in case webhook fulfilled or payment is still pending
-            }
-          }
-          try {
-            confetti({ particleCount: 90, spread: 70, origin: { y: 0.6 } });
-          } catch {}
-        }
-
-        const res = await orderApi.getById(orderId);
-        if (res.data.success) {
-          setOrder(res.data.data);
+        // If external gateway settlement webhook takes a moment after redirect, poll cleanly
+        if (loaded && loaded.paymentStatus === 'PENDING') {
+          let attempts = 0;
+          const schedulePoll = () => {
+            if (cancelled || attempts >= 8) return;
+            attempts += 1;
+            pollTimer = window.setTimeout(async () => {
+              try {
+                const updated = await syncOrderState(true);
+                if (!cancelled && updated && updated.paymentStatus === 'PENDING') {
+                  schedulePoll();
+                }
+              } catch {
+                if (!cancelled) schedulePoll();
+              }
+            }, 2500);
+          };
+          schedulePoll();
         }
       } catch (err: any) {
-        console.error(err);
-        setReturnError(err.response?.data?.message || 'Could not verify payment redirect.');
-      } finally {
-        setIsLoading(false);
+        if (!cancelled) {
+          console.error(err);
+          setReturnError(err.response?.data?.message || 'Could not verify payment redirect.');
+          setIsLoading(false);
+        }
       }
     }
 
     confirmAndLoadOrder();
-  }, [orderId, params.provider, params.status, params.checkout_status, params.payment, params.payment_id, params.receipt_id, params.sig]);
+    return () => {
+      cancelled = true;
+      if (pollTimer) window.clearTimeout(pollTimer);
+    };
+  }, [orderId, params.provider, returnStatus, returnPaymentId, params.sig]);
+
+  const handleManualReverify = async () => {
+    setIsVerifyingPending(true);
+    try {
+      await syncOrderState(true);
+    } catch {
+      // keep current pending status visible
+    } finally {
+      setIsVerifyingPending(false);
+    }
+  };
 
   if (isLoading) {
     return (
@@ -125,31 +174,98 @@ export const OrderConfirmationPage: React.FC<OrderConfirmationPageProps> = ({
     );
   }
 
+  const isCaptured = order.paymentStatus === 'CAPTURED';
+  const isPendingPayment = order.paymentStatus === 'PENDING';
   const digitalItems = order.items.filter((i: any) => i.isDigital);
   const physicalItems = order.items.filter((i: any) => !i.isDigital);
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-8">
-      {/* Success Hero Card */}
+      {/* Status Hero Card */}
       <div className="bg-white rounded-2xl border border-slate-200 p-8 sm:p-10 text-center space-y-4 shadow-subtle">
-        <div className="w-16 h-16 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto">
-          <CheckCircle2 className="w-10 h-10 stroke-[2.2]" />
+        <div
+          className={`w-16 h-16 rounded-full flex items-center justify-center mx-auto ${
+            isCaptured
+              ? 'bg-emerald-50 text-emerald-600'
+              : isPendingPayment
+              ? 'bg-amber-50 text-amber-600'
+              : 'bg-rose-50 text-rose-600'
+          }`}
+        >
+          {isCaptured ? (
+            <CheckCircle2 className="w-10 h-10 stroke-[2.2]" />
+          ) : isPendingPayment ? (
+            <RefreshCw className="w-8 h-8 animate-spin" />
+          ) : (
+            <AlertCircle className="w-9 h-9" />
+          )}
         </div>
 
         <div>
-          <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full uppercase tracking-wider">
-            Payment Captured & Verified
+          <span
+            className={`text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wider ${
+              isCaptured
+                ? 'text-emerald-700 bg-emerald-50'
+                : isPendingPayment
+                ? 'text-amber-800 bg-amber-50'
+                : 'text-rose-700 bg-rose-50'
+            }`}
+          >
+            {isCaptured
+              ? 'Payment Captured & Verified'
+              : isPendingPayment
+              ? 'Confirming Payment Settlement...'
+              : 'Payment Not Captured'}
           </span>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-3">
-            Thank you for your order!
+            {isCaptured
+              ? 'Thank you for your order!'
+              : isPendingPayment
+              ? 'Finalizing your digital vault access'
+              : 'Order payment did not complete'}
           </h1>
           <p className="text-sm text-slate-500 mt-1 max-w-md mx-auto">
-            Order <strong className="text-slate-900 font-mono">{order.orderNumber}</strong> has been
-            confirmed. A copy of the receipt has been emailed to {order.customerEmail}.
+            {isCaptured ? (
+              <>
+                Order <strong className="text-slate-900 font-mono">{order.orderNumber}</strong> has been
+                confirmed. A copy of the receipt has been emailed to {order.customerEmail}.
+              </>
+            ) : isPendingPayment ? (
+              <>
+                Order <strong className="text-slate-900 font-mono">{order.orderNumber}</strong> is waiting
+                for hosted gateway payment confirmation before releasing your product packages.
+              </>
+            ) : (
+              <>
+                Order <strong className="text-slate-900 font-mono">{order.orderNumber}</strong> cannot unlock
+                downloads until payment succeeds at hosted checkout.
+              </>
+            )}
           </p>
         </div>
 
         <div className="pt-2 flex flex-wrap justify-center gap-3">
+          {isPendingPayment && (
+            <Button
+              variant="primary"
+              size="sm"
+              isLoading={isVerifyingPending}
+              onClick={handleManualReverify}
+              leftIcon={<RefreshCw className="w-4 h-4" />}
+            >
+              Verify Payment & Unlock
+            </Button>
+          )}
+          {isCaptured && digitalItems.length > 0 && (
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => onNavigate('account', { tab: 'downloads' })}
+              leftIcon={<Download className="w-4 h-4" />}
+            >
+              Open Digital Vault
+            </Button>
+          )}
           <Button
             variant="secondary"
             size="sm"
@@ -159,7 +275,7 @@ export const OrderConfirmationPage: React.FC<OrderConfirmationPageProps> = ({
             Track in My Orders
           </Button>
           <Button
-            variant="primary"
+            variant="outline"
             size="sm"
             onClick={() => onNavigate('shop')}
             rightIcon={<ArrowRight className="w-4 h-4" />}
@@ -169,8 +285,8 @@ export const OrderConfirmationPage: React.FC<OrderConfirmationPageProps> = ({
         </div>
       </div>
 
-      {/* Digital Assets & License Keys Card (if digital items present) */}
-      {digitalItems.length > 0 && (
+      {/* Digital Assets & License Keys Card (strictly unlocked after CAPTURED settlement) */}
+      {isCaptured && digitalItems.length > 0 && (
         <div className="bg-gradient-to-br from-blue-50/70 to-indigo-50/70 rounded-2xl border border-blue-200 p-6 sm:p-8 space-y-6">
           <div className="flex items-start justify-between">
             <div>
@@ -179,7 +295,7 @@ export const OrderConfirmationPage: React.FC<OrderConfirmationPageProps> = ({
               </span>
               <h2 className="text-lg font-bold text-slate-900 mt-1">Your Digital Products & Keys</h2>
               <p className="text-xs text-slate-600 mt-0.5">
-                Download your software package and activate using your cryptographic license key.
+                Download your full commercial archive and activate using your cryptographic license key.
               </p>
             </div>
             <ShieldCheck className="w-6 h-6 text-blue-600 shrink-0" />
@@ -188,10 +304,9 @@ export const OrderConfirmationPage: React.FC<OrderConfirmationPageProps> = ({
           <div className="space-y-4">
             {digitalItems.map((item: any) => {
               const license = item.digitalLicense;
-              const itemDownload =
-                order.downloadPermissions?.find(
-                  (perm: any) => perm.productFile?.productId === item.productId
-                ) || order.downloadPermissions?.[0];
+              const itemDownload = order.downloadPermissions?.find(
+                (perm: any) => perm.productFile?.productId === item.productId
+              );
               return (
                 <div
                   key={item.id}
@@ -201,17 +316,17 @@ export const OrderConfirmationPage: React.FC<OrderConfirmationPageProps> = ({
                     <div>
                       <h3 className="text-sm font-bold text-slate-900">{item.title}</h3>
                       <p className="text-xs text-slate-500">
-                        Version: {itemDownload?.productFile?.version || '1.0.0'} •{' '}
-                        {itemDownload?.productFile?.title || 'Verified Digital Package'}
+                        {itemDownload?.productFile?.title || 'Verified Digital Package'} • Version{' '}
+                        {itemDownload?.productFile?.version || '1.0.0'}
+                        {itemDownload?.productFile?.fileSize ? ` • ${itemDownload.productFile.fileSize}` : ''}
                       </p>
                     </div>
 
-                    {/* Download button matching this item's product file token */}
+                    {/* Download button strictly matched to this item's productId */}
                     {itemDownload && (
                       <a
                         href={`/api/digital/download/${itemDownload.token}`}
-                        target="_blank"
-                        rel="noreferrer"
+                        download={itemDownload.productFile?.title || undefined}
                         className="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow-sm transition-colors"
                       >
                         <Download className="w-3.5 h-3.5" />

@@ -292,4 +292,55 @@ describe('ApexStore Core E-Commerce API Endpoints', () => {
       expect(text).not.toContain('razorpay');
     }
   });
+
+  test('Subscription & Monorepo Delivery: Delivers real archive after checkout redirect and blocks uncaptured downloads', async () => {
+    const subRes = await request(app).get('/api/products/weekly-ts-react-component-drops-pass');
+    expect(subRes.status).toBe(200);
+    const subProd = subRes.body.data;
+
+    const checkoutRes = await request(app)
+      .post('/api/payments/checkout/direct')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ productId: subProd.id, quantity: 1 });
+    expect(checkoutRes.status).toBe(201);
+
+    const parsed = new URL(checkoutRes.body.data.redirectUrl);
+    const orderId = parsed.searchParams.get('orderId')!;
+    const paymentId = parsed.searchParams.get('payment')!;
+    const sig = parsed.searchParams.get('sig')!;
+
+    // Confirm checkout return using neutral /checkout/confirm-return alias
+    const confirmRes = await request(app)
+      .post('/api/payments/checkout/confirm-return')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ orderId, paymentId, status: 'succeeded', sig });
+    expect(confirmRes.status).toBe(200);
+    expect(confirmRes.body.data.paymentStatus).toBe('CAPTURED');
+
+    const orderRes = await request(app)
+      .get(`/api/orders/${orderId}`)
+      .set('Authorization', `Bearer ${authToken}`);
+    expect(orderRes.status).toBe(200);
+    const dlPerm = orderRes.body.data.downloadPermissions[0];
+    expect(dlPerm).toBeTruthy();
+
+    // Download binary ZIP archive and verify valid ZIP signature + zero dummy text fallback
+    const fileRes = await request(app)
+      .get(`/api/digital/download/${dlPerm.token}`)
+      .buffer(true)
+      .parse((res, callback) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (chunk: Buffer) => chunks.push(chunk));
+        res.on('end', () => callback(null, Buffer.concat(chunks)));
+      });
+    expect(fileRes.status).toBe(200);
+    expect(fileRes.headers['content-type']).toContain('application/zip');
+    expect((fileRes.body as Buffer).subarray(0, 2).toString('utf8')).toBe('PK');
+    expect((fileRes.body as Buffer).length).toBeGreaterThan(1500);
+
+    // Verify uncaptured orders cannot download even if a permission row exists
+    await prisma.order.update({ where: { id: orderId }, data: { paymentStatus: 'PENDING' } });
+    const blockedRes = await request(app).get(`/api/digital/download/${dlPerm.token}`);
+    expect(blockedRes.status).toBe(403);
+  });
 });

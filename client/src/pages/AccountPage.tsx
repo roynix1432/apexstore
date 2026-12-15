@@ -377,6 +377,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({ initialTab = 'orders',
                     <h3 className="text-sm font-bold text-slate-900 mt-1">{dl.title}</h3>
                     <p className="text-xs text-slate-500 mt-0.5">
                       Order: <strong className="font-mono text-slate-700">{dl.orderNumber}</strong> • Version: {dl.version}
+                      {dl.fileSize ? ` • ${dl.fileSize}` : ''}
                     </p>
                     <p className="text-[11px] text-slate-400 mt-1">
                       Downloads: {dl.downloadsCount} / {dl.maxDownloads} • Link active until{' '}
@@ -386,12 +387,11 @@ export const AccountPage: React.FC<AccountPageProps> = ({ initialTab = 'orders',
 
                   <a
                     href={dl.downloadUrl}
-                    target="_blank"
-                    rel="noreferrer"
+                    download={dl.title || undefined}
                     className="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow-sm transition-colors self-start sm:self-auto"
                   >
                     <DownloadCloud className="w-4 h-4" />
-                    <span>Download Archive</span>
+                    <span>Download Package</span>
                   </a>
                 </div>
               ))}
