@@ -17,6 +17,8 @@ from vault_rich_assets_backend import BACKEND_RICH_PACKAGES
 from vault_rich_assets_docs_subs import build_docs_and_subs_packages
 from batch_01_part1 import build_batch_01_part1
 from batch_01_part2 import build_batch_01_part2
+from batch_02_part1 import build_batch_02_part1
+from batch_02_part2 import build_batch_02_part2
 
 BASE_DIR = Path(__file__).resolve().parent.parent / "uploads" / "digital-vault"
 BASE_DIR.mkdir(parents=True, exist_ok=True)
@@ -743,6 +745,8 @@ def register_all_rich_packages() -> None:
     CUSTOM_RICH_PACKAGES.update(build_docs_and_subs_packages(build_pdf_bytes, license_text))
     CUSTOM_RICH_PACKAGES.update(build_batch_01_part1())
     CUSTOM_RICH_PACKAGES.update(build_batch_01_part2())
+    CUSTOM_RICH_PACKAGES.update(build_batch_02_part1())
+    CUSTOM_RICH_PACKAGES.update(build_batch_02_part2())
 
 
 if __name__ == "__main__":
