@@ -109,6 +109,11 @@ export async function downloadFileByToken(req: Request, res: Response, next: Nex
     if (fs.existsSync(targetPath)) {
       res.setHeader('Content-Disposition', `attachment; filename="${permission.productFile.title || filename}"`);
       res.setHeader('Content-Type', permission.productFile.fileType || 'application/octet-stream');
+      const stats = await fs.promises.stat(targetPath);
+      if (stats.size <= 5 * 1024 * 1024) {
+        const buffer = await fs.promises.readFile(targetPath);
+        return res.status(200).send(buffer);
+      }
       const fileStream = fs.createReadStream(targetPath);
       return fileStream.pipe(res);
     }

@@ -22,9 +22,21 @@ const app = express();
 
 // Security and utility middleware
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
+const allowedOrigins = Array.from(
+  new Set(
+    [
+      env.CLIENT_URL,
+      process.env.URL,
+      process.env.DEPLOY_PRIME_URL,
+      'http://localhost:5173',
+      'http://127.0.0.1:5173',
+    ].filter((origin): origin is string => Boolean(origin))
+  )
+);
+
 app.use(
   cors({
-    origin: [env.CLIENT_URL, 'http://localhost:5173', 'http://127.0.0.1:5173'],
+    origin: allowedOrigins,
     credentials: true,
   })
 );

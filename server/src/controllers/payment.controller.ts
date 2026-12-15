@@ -7,11 +7,15 @@ import { OrderStatus, PaymentStatus, Prisma, ProductType } from '@prisma/client'
 import crypto from 'crypto';
 import Razorpay from 'razorpay';
 
-// Initialize Razorpay client with fallback for test development
-const razorpay = new Razorpay({
-  key_id: env.RAZORPAY_KEY_ID,
-  key_secret: env.RAZORPAY_KEY_SECRET,
-});
+function getRazorpayClient(): Razorpay | null {
+  if (!env.RAZORPAY_KEY_ID || !env.RAZORPAY_KEY_SECRET) {
+    return null;
+  }
+  return new Razorpay({
+    key_id: env.RAZORPAY_KEY_ID,
+    key_secret: env.RAZORPAY_KEY_SECRET,
+  });
+}
 
 const createRazorpayOrderSchema = z.object({
   orderId: z.string().min(1, 'Internal Order ID is required'),
@@ -394,6 +398,10 @@ export async function createRazorpayOrder(req: Request, res: Response, next: Nex
 
     let razorpayOrder;
     try {
+      const razorpay = getRazorpayClient();
+      if (!razorpay) {
+        throw new Error('Razorpay credentials not configured');
+      }
       razorpayOrder = await razorpay.orders.create({
         amount: amountInPaise,
         currency: 'INR',
