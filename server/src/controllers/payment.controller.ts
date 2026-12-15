@@ -278,21 +278,25 @@ async function resolveWhopRedirectSession(orderId: string) {
       };
 
       if (planId) {
-        payload.plan_id = planId;
-      } else if (env.WHOP_COMPANY_ID) {
-        const convertedPrice =
-          env.WHOP_CURRENCY.toLowerCase() === 'usd'
-            ? Number(Math.max(1, order.totalAmount / env.WHOP_INR_PER_USD).toFixed(2))
-            : Number(order.totalAmount.toFixed(2));
-        payload.plan = {
-          company_id: env.WHOP_COMPANY_ID,
-          initial_price: convertedPrice,
-          plan_type: 'one_time',
-          currency: env.WHOP_CURRENCY.toLowerCase(),
-        };
+        payload.variant_id = planId;
       }
 
-      if (payload.plan_id || payload.plan) {
+      if (env.WHOP_COMPANY_ID) {
+        payload.account_id = env.WHOP_COMPANY_ID;
+        if (!planId) {
+          const convertedPrice =
+            env.WHOP_CURRENCY.toLowerCase() === 'usd'
+              ? Number(Math.max(1, order.totalAmount / env.WHOP_INR_PER_USD).toFixed(2))
+              : Number(order.totalAmount.toFixed(2));
+          payload.variant = {
+            initial_price: convertedPrice,
+            billing_type: 'one_time',
+            currency: env.WHOP_CURRENCY.toLowerCase(),
+          };
+        }
+      }
+
+      if ((payload.variant_id || payload.variant) && payload.account_id) {
         const apiRes = await fetch(`${getWhopApiBaseUrl()}/checkout_configurations`, {
           method: 'POST',
           headers: {
@@ -309,6 +313,9 @@ async function resolveWhopRedirectSession(orderId: string) {
             redirectUrl = whopData.purchase_url;
             checkoutSessionId = whopData.id || checkoutSessionId;
           }
+        } else {
+          const errText = await apiRes.text().catch(() => '');
+          console.warn('Whop API checkout configuration failed:', apiRes.status, errText);
         }
       }
     } catch (err) {
@@ -645,22 +652,53 @@ export async function confirmWhopReturn(req: Request, res: Response, next: NextF
 
     const paymentId = data.paymentId || order.payments[0]?.paymentOrderId || '';
     let verified = false;
+    let verifiedTxId = paymentId;
 
     // Live Whop verification when WHOP_API_KEY is configured and payment is not simulated
-    if (env.WHOP_API_KEY && paymentId && !paymentId.startsWith('pay_whop_sim_')) {
-      const apiRes = await fetch(`${getWhopApiBaseUrl()}/payments/${encodeURIComponent(paymentId)}`, {
-        headers: { Authorization: `Bearer ${env.WHOP_API_KEY}` },
-      });
-      if (apiRes.ok) {
-        const paymentObj = (await apiRes.json()) as {
-          status?: string;
-          substatus?: string;
-          metadata?: Record<string, string>;
-        };
-        const isPaid = paymentObj.status === 'paid' || paymentObj.substatus === 'succeeded';
-        const matchesOrder = !paymentObj.metadata?.order_id || paymentObj.metadata.order_id === order.id;
-        if (isPaid && matchesOrder) {
-          verified = true;
+    if (env.WHOP_API_KEY && paymentId && !paymentId.startsWith('pay_whop_sim_') && !data.sig) {
+      if (paymentId.startsWith('pay_')) {
+        const apiRes = await fetch(`${getWhopApiBaseUrl()}/payments/${encodeURIComponent(paymentId)}`, {
+          headers: { Authorization: `Bearer ${env.WHOP_API_KEY}` },
+        });
+        if (apiRes.ok) {
+          const paymentObj = (await apiRes.json()) as {
+            id?: string;
+            status?: string;
+            substatus?: string;
+            metadata?: Record<string, string>;
+          };
+          const isPaid = paymentObj.status === 'paid' || paymentObj.substatus === 'succeeded';
+          const matchesOrder = !paymentObj.metadata?.order_id || paymentObj.metadata.order_id === order.id;
+          if (isPaid && matchesOrder) {
+            verified = true;
+            verifiedTxId = paymentObj.id || paymentId;
+          }
+        }
+      } else if (env.WHOP_COMPANY_ID) {
+        const listRes = await fetch(
+          `${getWhopApiBaseUrl()}/payments?account_id=${encodeURIComponent(env.WHOP_COMPANY_ID)}&first=25`,
+          { headers: { Authorization: `Bearer ${env.WHOP_API_KEY}` } },
+        );
+        if (listRes.ok) {
+          const listJson = (await listRes.json()) as {
+            data?: Array<{
+              id?: string;
+              status?: string;
+              substatus?: string;
+              metadata?: Record<string, string>;
+              checkout_configuration?: { id?: string };
+            }>;
+          };
+          const matched = (listJson.data || []).find((p) => {
+            const isPaid = p.status === 'paid' || p.substatus === 'succeeded';
+            const byOrder = p.metadata?.order_id === order.id;
+            const byCheckout = paymentId.startsWith('ch_') && p.checkout_configuration?.id === paymentId;
+            return isPaid && (byOrder || byCheckout);
+          });
+          if (matched?.id) {
+            verified = true;
+            verifiedTxId = matched.id;
+          }
         }
       }
     } else if (data.sig && paymentId) {
@@ -674,7 +712,7 @@ export async function confirmWhopReturn(req: Request, res: Response, next: NextF
 
     const fulfilled = await fulfillPaidOrder({
       orderId: order.id,
-      transactionId: paymentId,
+      transactionId: verifiedTxId,
       signature: data.sig || 'whop_api_verified',
       provider: 'WHOP',
       paymentMethod: 'WHOP_CHECKOUT',
@@ -690,24 +728,61 @@ export async function confirmWhopReturn(req: Request, res: Response, next: NextF
   }
 }
 
+function verifyWhopWebhookSignature(req: Request, rawBody: string): boolean {
+  if (!env.WHOP_WEBHOOK_SECRET) {
+    return true;
+  }
+
+  const webhookId = (req.headers['webhook-id'] as string) || '';
+  const webhookTimestamp = (req.headers['webhook-timestamp'] as string) || '';
+  const sigHeader =
+    (req.headers['webhook-signature'] as string) ||
+    (req.headers['x-whop-signature'] as string) ||
+    '';
+
+  if (!sigHeader) {
+    return false;
+  }
+
+  // Standard Webhooks verification (webhook-id + webhook-timestamp + v1,<base64>)
+  if (webhookId && webhookTimestamp) {
+    const tsSeconds = parseInt(webhookTimestamp, 10);
+    const nowSeconds = Math.floor(Date.now() / 1000);
+    if (Number.isFinite(tsSeconds) && Math.abs(nowSeconds - tsSeconds) <= 300) {
+      const expectedB64 = crypto
+        .createHmac('sha256', env.WHOP_WEBHOOK_SECRET)
+        .update(`${webhookId}.${webhookTimestamp}.${rawBody}`)
+        .digest('base64');
+
+      for (const part of sigHeader.split(/\s+/)) {
+        const candidate = part.replace(/^v1,/, '').trim();
+        if (candidate.length === expectedB64.length) {
+          try {
+            if (crypto.timingSafeEqual(Buffer.from(expectedB64), Buffer.from(candidate))) {
+              return true;
+            }
+          } catch {}
+        }
+      }
+    }
+  }
+
+  // Fallback hex HMAC over rawBody
+  const expectedHex = crypto
+    .createHmac('sha256', env.WHOP_WEBHOOK_SECRET)
+    .update(rawBody)
+    .digest('hex');
+
+  const normalized = sigHeader.replace(/^v1,/, '').replace(/^sha256=/, '').trim();
+  return timingSafeHexEqual(expectedHex, normalized);
+}
+
 export async function handleWhopWebhook(req: Request, res: Response, next: NextFunction) {
   try {
     const rawBody: string = (req as any).rawBody || JSON.stringify(req.body);
-    const sigHeader =
-      (req.headers['x-whop-signature'] as string) ||
-      (req.headers['webhook-signature'] as string) ||
-      '';
 
-    if (env.WHOP_WEBHOOK_SECRET) {
-      const expectedSig = crypto
-        .createHmac('sha256', env.WHOP_WEBHOOK_SECRET)
-        .update(rawBody)
-        .digest('hex');
-
-      const normalized = sigHeader.replace(/^v1,/, '').replace(/^sha256=/, '').trim();
-      if (!timingSafeHexEqual(expectedSig, normalized)) {
-        return next(new AppError('Invalid Whop webhook signature', 401));
-      }
+    if (!verifyWhopWebhookSignature(req, rawBody)) {
+      return next(new AppError('Invalid Whop webhook signature', 401));
     }
 
     const event = req.body as {
@@ -717,17 +792,29 @@ export async function handleWhopWebhook(req: Request, res: Response, next: NextF
         id?: string;
         status?: string;
         metadata?: { order_id?: string };
+        checkout_configuration?: { id?: string };
       };
     };
 
     const eventType = event.action || event.type || '';
-    const orderId = event.data?.metadata?.order_id;
+    let orderId = event.data?.metadata?.order_id;
+
+    if (!orderId && event.data?.checkout_configuration?.id) {
+      const paymentRecord = await prisma.payment.findFirst({
+        where: { paymentOrderId: event.data.checkout_configuration.id },
+        select: { orderId: true },
+      });
+      orderId = paymentRecord?.orderId;
+    }
 
     if ((eventType === 'payment.succeeded' || eventType === 'payment_succeeded') && orderId) {
       await fulfillPaidOrder({
         orderId,
         transactionId: event.data?.id || `whop_wh_${crypto.randomBytes(6).toString('hex')}`,
-        signature: sigHeader || 'whop_webhook_hmac',
+        signature:
+          (req.headers['webhook-signature'] as string) ||
+          (req.headers['x-whop-signature'] as string) ||
+          'whop_webhook_hmac',
         provider: 'WHOP',
         paymentMethod: 'WHOP_WEBHOOK',
         rawResponse: event as Record<string, unknown>,

@@ -28,9 +28,24 @@ function resolveUploadDir(): string {
   return configured || candidates[0];
 }
 
+function cleanEnv(raw?: string): string {
+  const val = raw?.trim() || '';
+  if (
+    !val ||
+    /^biz_x+$/i.test(val) ||
+    /^whsec_x+$/i.test(val) ||
+    /^rzp_test_x+$/i.test(val) ||
+    val.includes('your_') ||
+    val.includes('your-site-name')
+  ) {
+    return '';
+  }
+  return val;
+}
+
 function resolveClientUrl(): string {
-  const raw = process.env.CLIENT_URL?.trim();
-  if (raw && !raw.includes('your-site-name')) {
+  const raw = cleanEnv(process.env.CLIENT_URL);
+  if (raw) {
     return raw;
   }
   return process.env.URL || process.env.DEPLOY_PRIME_URL || 'http://localhost:5173';
@@ -43,12 +58,12 @@ export const env = {
   JWT_SECRET: process.env.JWT_SECRET || (process.env.NODE_ENV === 'production' ? '' : 'dev-local-jwt-key'),
   JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || '7d',
   CLIENT_URL: resolveClientUrl(),
-  RAZORPAY_KEY_ID: process.env.RAZORPAY_KEY_ID || '',
-  RAZORPAY_KEY_SECRET: process.env.RAZORPAY_KEY_SECRET || '',
-  WHOP_API_KEY: process.env.WHOP_API_KEY || '',
-  WHOP_COMPANY_ID: process.env.WHOP_COMPANY_ID || '',
+  RAZORPAY_KEY_ID: cleanEnv(process.env.RAZORPAY_KEY_ID),
+  RAZORPAY_KEY_SECRET: cleanEnv(process.env.RAZORPAY_KEY_SECRET),
+  WHOP_API_KEY: cleanEnv(process.env.WHOP_API_KEY),
+  WHOP_COMPANY_ID: cleanEnv(process.env.WHOP_COMPANY_ID),
   WHOP_WEBHOOK_SECRET:
-    process.env.WHOP_WEBHOOK_SECRET || (process.env.NODE_ENV === 'production' ? '' : 'dev-local-whop-webhook-key'),
+    cleanEnv(process.env.WHOP_WEBHOOK_SECRET) || (process.env.NODE_ENV === 'production' ? '' : 'dev-local-whop-webhook-key'),
   WHOP_CHECKOUT_SANDBOX: process.env.WHOP_CHECKOUT_SANDBOX !== 'false',
   WHOP_CURRENCY: process.env.WHOP_CURRENCY || 'usd',
   WHOP_INR_PER_USD: parseFloat(process.env.WHOP_INR_PER_USD || '85'),

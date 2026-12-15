@@ -39,12 +39,14 @@ export const OrderConfirmationPage: React.FC<OrderConfirmationPageProps> = ({
       setReturnError(null);
 
       try {
-        if (params.provider === 'whop' && params.status) {
-          const status = params.status as 'succeeded' | 'failed' | 'canceled';
+        const returnPaymentId = params.payment_id || params.payment || params.receipt_id;
+        const returnStatus = params.status || params.checkout_status;
+        if (params.provider === 'whop') {
+          const status = (returnStatus || 'succeeded') as 'succeeded' | 'failed' | 'canceled';
           if (status !== 'succeeded') {
             await paymentApi.whopConfirmReturn({
               orderId,
-              paymentId: params.payment,
+              paymentId: returnPaymentId,
               status,
             });
             setReturnError('Your Whop checkout was canceled or did not succeed.');
@@ -52,12 +54,24 @@ export const OrderConfirmationPage: React.FC<OrderConfirmationPageProps> = ({
             return;
           }
 
-          await paymentApi.whopConfirmReturn({
-            orderId,
-            paymentId: params.payment,
-            status: 'succeeded',
-            sig: params.sig,
-          });
+          if (returnStatus || returnPaymentId || params.sig) {
+            await paymentApi.whopConfirmReturn({
+              orderId,
+              paymentId: returnPaymentId,
+              status: 'succeeded',
+              sig: params.sig,
+            });
+          } else {
+            // Bare return redirect without query params: probe backend/Whop payment lookup safely
+            try {
+              await paymentApi.whopConfirmReturn({
+                orderId,
+                status: 'succeeded',
+              });
+            } catch {
+              // Fall back to GET /orders/:id in case webhook fulfilled or payment is still pending
+            }
+          }
           try {
             confetti({ particleCount: 90, spread: 70, origin: { y: 0.6 } });
           } catch {}
@@ -76,7 +90,7 @@ export const OrderConfirmationPage: React.FC<OrderConfirmationPageProps> = ({
     }
 
     confirmAndLoadOrder();
-  }, [orderId, params.provider, params.status, params.payment, params.sig]);
+  }, [orderId, params.provider, params.status, params.checkout_status, params.payment, params.payment_id, params.receipt_id, params.sig]);
 
   if (isLoading) {
     return (

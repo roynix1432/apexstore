@@ -228,4 +228,48 @@ describe('ApexStore Core E-Commerce API Endpoints', () => {
       .set('Authorization', `Bearer ${authToken}`);
     expect(orderRes.body.data.paymentStatus).toBe('CAPTURED');
   });
+
+  test('Whop Webhook: Supports Standard Webhooks signature (webhook-id + webhook-timestamp + v1 base64)', async () => {
+    const crypto = await import('crypto');
+    const prodRes = await request(app).get('/api/products/nextjs-mdx-docs-changelog-starter');
+    const prod = prodRes.body.data;
+
+    const checkoutRes = await request(app)
+      .post('/api/payments/whop/direct-checkout')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ productId: prod.id, quantity: 1 });
+    const orderId = checkoutRes.body.data.orderId;
+
+    const webhookBody = {
+      type: 'payment.succeeded',
+      data: {
+        id: 'pay_whop_std_webhook_001',
+        status: 'paid',
+        metadata: { order_id: orderId },
+      },
+    };
+    const raw = JSON.stringify(webhookBody);
+    const msgId = 'msg_std_webhook_001';
+    const ts = Math.floor(Date.now() / 1000).toString();
+    const secret = process.env.WHOP_WEBHOOK_SECRET || 'dev-local-whop-webhook-key';
+    const b64Sig = crypto
+      .createHmac('sha256', secret)
+      .update(`${msgId}.${ts}.${raw}`)
+      .digest('base64');
+
+    const okRes = await request(app)
+      .post('/api/payments/whop/webhook')
+      .set('webhook-id', msgId)
+      .set('webhook-timestamp', ts)
+      .set('webhook-signature', `v1,${b64Sig}`)
+      .set('Content-Type', 'application/json')
+      .send(raw);
+    expect(okRes.status).toBe(200);
+    expect(okRes.body.received).toBe(true);
+
+    const orderRes = await request(app)
+      .get(`/api/orders/${orderId}`)
+      .set('Authorization', `Bearer ${authToken}`);
+    expect(orderRes.body.data.paymentStatus).toBe('CAPTURED');
+  });
 });
