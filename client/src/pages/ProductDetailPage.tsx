@@ -205,7 +205,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug, onNa
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-16 items-start">
         {/* Left Column: Image Gallery with thumbnail selector */}
         <div className="space-y-4">
-          <div className="aspect-4/5 rounded-2xl bg-slate-100 overflow-hidden border border-slate-200/80 relative shadow-subtle">
+          <div className="aspect-[16/10] rounded-2xl bg-slate-100 overflow-hidden border border-slate-200/80 relative shadow-subtle">
             <img
               src={images[activeImageIndex]?.url || images[0].url}
               alt={product.title}
@@ -213,7 +213,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug, onNa
             />
             {product.productType === 'DIGITAL' && (
               <div className="absolute top-4 left-4">
-                <Badge variant="brand" className="bg-blue-600 text-white border-0 shadow-md">
+                <Badge variant="solid-blue">
                   <Zap className="w-3 h-3 mr-1" />
                   INSTANT DIGITAL ASSET
                 </Badge>
@@ -221,7 +221,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug, onNa
             )}
             {product.productType === 'SUBSCRIPTION' && (
               <div className="absolute top-4 left-4">
-                <Badge variant="brand" className="bg-indigo-600 text-white border-0 shadow-md">
+                <Badge variant="solid-indigo">
                   <Zap className="w-3 h-3 mr-1" />
                   WHOP-COMPLIANT PASS
                 </Badge>
@@ -236,7 +236,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug, onNa
                 <button
                   key={img.id || idx}
                   onClick={() => setActiveImageIndex(idx)}
-                  className={`w-20 h-20 rounded-xl overflow-hidden shrink-0 border-2 transition-all ${
+                  className={`w-24 aspect-[16/10] rounded-xl overflow-hidden shrink-0 border-2 transition-all ${
                     activeImageIndex === idx
                       ? 'border-brand-600 ring-2 ring-brand-100'
                       : 'border-slate-200 hover:border-slate-300 opacity-70 hover:opacity-100'

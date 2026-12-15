@@ -287,9 +287,8 @@ async function main() {
       ratingCount: 84,
       images: {
         create: [
-          { url: 'https://images.unsplash.com/photo-1695048133142-1a20484d2569?auto=format&fit=crop&w=1000&q=80', isThumbnail: true, altText: 'iPhone 16 Pro Titanium' },
-          { url: 'https://images.unsplash.com/photo-1592750475338-74b7b21085ab?auto=format&fit=crop&w=1000&q=80', altText: 'iPhone Pro angled profile' },
-          { url: 'https://images.unsplash.com/photo-1510557880182-3d4d3cba35a5?auto=format&fit=crop&w=1000&q=80', altText: 'Camera array detail' }
+          { url: 'https://images.unsplash.com/photo-1592750475338-74b7b21085ab?auto=format&fit=crop&w=800&h=500&q=80', isThumbnail: true, altText: 'iPhone 16 Pro Titanium' },
+          { url: 'https://images.unsplash.com/photo-1510557880182-3d4d3cba35a5?auto=format&fit=crop&w=800&h=500&q=80', altText: 'Camera array detail' }
         ]
       },
       variants: {
@@ -356,8 +355,8 @@ async function main() {
       ratingCount: 142,
       images: {
         create: [
-          { url: 'https://images.unsplash.com/photo-1546435770-a3e426bf472b?auto=format&fit=crop&w=1000&q=80', isThumbnail: true, altText: 'Sony WH-1000XM5 Headphones' },
-          { url: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=1000&q=80', altText: 'Headphones on stand' }
+          { url: 'https://images.unsplash.com/photo-1546435770-a3e426bf472b?auto=format&fit=crop&w=800&h=500&q=80', isThumbnail: true, altText: 'Sony WH-1000XM5 Headphones' },
+          { url: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=800&h=500&q=80', altText: 'Headphones on stand' }
         ]
       },
       variants: {
@@ -413,8 +412,8 @@ async function main() {
       ratingCount: 65,
       images: {
         create: [
-          { url: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=1000&q=80', isThumbnail: true, altText: 'Nike Air Max Red' },
-          { url: 'https://images.unsplash.com/photo-1608231387042-66d1773070a5?auto=format&fit=crop&w=1000&q=80', altText: 'Nike sneaker side profile' }
+          { url: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=800&h=500&q=80', isThumbnail: true, altText: 'Nike Air Max Red' },
+          { url: 'https://images.unsplash.com/photo-1608231387042-66d1773070a5?auto=format&fit=crop&w=800&h=500&q=80', altText: 'Nike sneaker side profile' }
         ]
       },
       variants: {
@@ -481,8 +480,7 @@ async function main() {
       ratingCount: 118,
       images: {
         create: [
-          { url: 'https://images.unsplash.com/photo-1581291518857-4e27b48ff24e?auto=format&fit=crop&w=1000&q=80', isThumbnail: true, altText: 'Apex Design System Preview' },
-          { url: 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=1000&q=80', altText: 'UI Components Grid' }
+          { url: '/product-covers/apex-design-system-component-studio-pro.svg', isThumbnail: true, altText: 'Apex Design System Preview' }
         ]
       },
       variants: {
@@ -553,7 +551,7 @@ async function main() {
       ratingCount: 52,
       images: {
         create: [
-          { url: 'https://images.unsplash.com/photo-1555066931-4365d14bab8c?auto=format&fit=crop&w=1000&q=80', isThumbnail: true, altText: 'SaaS Codebase Editor' }
+          { url: '/product-covers/fullstack-cloud-saas-engine-monorepo.svg', isThumbnail: true, altText: 'SaaS Codebase Editor' }
         ]
       },
       variants: {
@@ -613,7 +611,7 @@ async function main() {
       ratingCount: 37,
       images: {
         create: [
-          { url: 'https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?auto=format&fit=crop&w=1000&q=80', isThumbnail: true, altText: 'Cloud API Stream' }
+          { url: '/product-covers/apex-cloud-api-ai-studio-pass.svg', isThumbnail: true, altText: 'Cloud API Stream' }
         ]
       },
       variants: {
@@ -670,7 +668,7 @@ async function main() {
       ratingCount: 39,
       images: {
         create: [
-          { url: 'https://images.unsplash.com/photo-1587829741301-dc798b83add3?auto=format&fit=crop&w=1000&q=80', isThumbnail: true, altText: 'Mechanical Gaming Keyboard' }
+          { url: 'https://images.unsplash.com/photo-1587829741301-dc798b83add3?auto=format&fit=crop&w=800&h=500&q=80', isThumbnail: true, altText: 'Mechanical Gaming Keyboard' }
         ]
       },
       variants: {
@@ -726,7 +724,7 @@ async function main() {
       ratingCount: 29,
       images: {
         create: [
-          { url: 'https://images.unsplash.com/photo-1507473885765-e6ed057f782c?auto=format&fit=crop&w=1000&q=80', isThumbnail: true, altText: 'Architectural Desk Lamp' }
+          { url: 'https://images.unsplash.com/photo-1507473885765-e6ed057f782c?auto=format&fit=crop&w=800&h=500&q=80', isThumbnail: true, altText: 'Architectural Desk Lamp' }
         ]
       },
       variants: {
@@ -780,7 +778,7 @@ async function main() {
         ratingCount: spec.ratingCount,
         images: {
           create: [
-            { url: spec.imageUrl, isThumbnail: true, altText: spec.title },
+            { url: `/product-covers/${spec.slug}.svg`, isThumbnail: true, altText: spec.title },
           ],
         },
         variants: {

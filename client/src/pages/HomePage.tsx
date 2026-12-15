@@ -272,7 +272,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
                 onClick={() => onNavigate('product-detail', { slug: p.slug })}
                 className="bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl p-4 flex gap-4 cursor-pointer transition-colors backdrop-blur-sm"
               >
-                <div className="w-16 h-16 rounded-lg bg-slate-800 overflow-hidden shrink-0">
+                <div className="w-24 aspect-[16/10] rounded-lg bg-slate-800 overflow-hidden shrink-0">
                   <img
                     src={p.images[0]?.url || 'https://images.unsplash.com/photo-1581291518857-4e27b48ff24e?auto=format&fit=crop&w=300&q=80'}
                     alt={p.title}

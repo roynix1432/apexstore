@@ -2,7 +2,17 @@ import React from 'react';
 
 interface BadgeProps {
   children: React.ReactNode;
-  variant?: 'default' | 'brand' | 'success' | 'warning' | 'danger' | 'outline';
+  variant?:
+    | 'default'
+    | 'brand'
+    | 'success'
+    | 'warning'
+    | 'danger'
+    | 'outline'
+    | 'solid-blue'
+    | 'solid-indigo'
+    | 'solid-emerald'
+    | 'solid-dark';
   size?: 'sm' | 'md';
   className?: string;
 }
@@ -25,6 +35,10 @@ export const Badge: React.FC<BadgeProps> = ({
     warning: 'bg-amber-50 text-amber-700 border border-amber-200',
     danger: 'bg-rose-50 text-rose-700 border border-rose-200',
     outline: 'border border-slate-300 text-slate-700 bg-transparent',
+    'solid-blue': 'bg-blue-600 text-white shadow-sm',
+    'solid-indigo': 'bg-indigo-600 text-white shadow-sm',
+    'solid-emerald': 'bg-emerald-600 text-white shadow-sm',
+    'solid-dark': 'bg-slate-900 text-white shadow-sm',
   };
 
   return (

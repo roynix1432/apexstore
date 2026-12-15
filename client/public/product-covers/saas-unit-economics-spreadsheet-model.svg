@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500" viewBox="0 0 800 500" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="800" y2="500" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#111827"/>
+      <stop offset="100%" stop-color="#1F2937"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.75" cy="0.45" r="0.65">
+      <stop offset="0%" stop-color="#6366F1" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#111827" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="800" height="500" fill="url(#bg)"/>
+  <rect width="800" height="500" fill="url(#glow)"/>
+  <g opacity="0.08" stroke="#FFFFFF" stroke-width="1">
+    <line x1="0" y1="100" x2="800" y2="100"/><line x1="0" y1="200" x2="800" y2="200"/>
+    <line x1="0" y1="300" x2="800" y2="300"/><line x1="0" y1="400" x2="800" y2="400"/>
+    <line x1="200" y1="0" x2="200" y2="500"/><line x1="400" y1="0" x2="400" y2="500"/>
+    <line x1="600" y1="0" x2="600" y2="500"/>
+  </g>
+  <text x="48" y="128" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-weight="700" font-size="13" letter-spacing="1.6" fill="#818CF8">EBOOKS LEARNING</text>
+  <text x="48" y="178" font-family="Inter, -apple-system, BlinkMacSystemFont, sans-serif" font-weight="800" font-size="29" fill="#FFFFFF">SaaS Unit Economics &amp;</text><text x="48" y="216" font-family="Inter, -apple-system, BlinkMacSystemFont, sans-serif" font-weight="800" font-size="29" fill="#FFFFFF">Runway Spreadsheet</text><text x="48" y="254" font-family="Inter, -apple-system, BlinkMacSystemFont, sans-serif" font-weight="800" font-size="29" fill="#FFFFFF">Model</text>
+  <rect x="48" y="310" width="336" height="34" rx="8" fill="#FFFFFF" fill-opacity="0.07" stroke="#818CF8" stroke-opacity="0.25"/>
+  <text x="64" y="332" font-family="ui-monospace, monospace" font-size="13" fill="#E0E7FF">saas-financial-model-v1.1.zip</text>
+  <rect x="48" y="422" width="160" height="32" rx="16" fill="#6366F1" fill-opacity="0.22" stroke="#818CF8" stroke-opacity="0.45"/>
+  <text x="66" y="443" font-family="Inter, sans-serif" font-weight="600" font-size="12" fill="#FFFFFF">ApexStore Digital</text>
+  
+    <rect x="425" y="128" width="320" height="252" rx="16" fill="#090D16" stroke="#818CF8" stroke-opacity="0.32"/>
+    <circle cx="450" cy="150" r="5" fill="#F43F5E"/>
+    <circle cx="466" cy="150" r="5" fill="#F59E0B"/>
+    <circle cx="482" cy="150" r="5" fill="#10B981"/>
+    <rect x="448" y="178" width="120" height="10" rx="5" fill="#818CF8"/>
+    <rect x="468" y="204" width="186" height="9" rx="4" fill="#34D399"/>
+    <rect x="468" y="226" width="150" height="9" rx="4" fill="#94A3B8"/>
+    <rect x="488" y="248" width="210" height="9" rx="4" fill="#6366F1"/>
+    <rect x="488" y="270" width="164" height="9" rx="4" fill="#CBD5E1"/>
+    <rect x="468" y="292" width="110" height="9" rx="4" fill="#F59E0B"/>
+    <rect x="448" y="326" width="84" height="10" rx="5" fill="#818CF8" opacity="0.7"/>
+    
+</svg>

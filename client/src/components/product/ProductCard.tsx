@@ -47,8 +47,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onNavigate })
       onClick={handleCardClick}
       className="group relative bg-white rounded-xl border border-slate-200/80 overflow-hidden hover:shadow-lift transition-all duration-300 flex flex-col cursor-pointer"
     >
-      {/* Product Image & Badges Container */}
-      <div className="relative aspect-4/5 bg-slate-100 overflow-hidden">
+      {/* Product Image & Badges Container (Uniform 16:10 compact Next.js-style ratio) */}
+      <div className="relative aspect-[16/10] bg-slate-100 overflow-hidden">
         <img
           src={thumbnail}
           alt={product.title}
@@ -57,26 +57,26 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onNavigate })
         />
 
         {/* Floating Top Badges */}
-        <div className="absolute top-2.5 left-2.5 flex flex-col gap-1.5 z-10">
+        <div className="absolute top-2.5 left-2.5 right-12 flex flex-wrap gap-1.5 z-10 pointer-events-none">
           {product.productType === 'DIGITAL' && (
-            <Badge variant="brand" size="sm" className="bg-blue-600 text-white border-0 shadow-sm">
+            <Badge variant="solid-blue" size="sm">
               <Zap className="w-2.5 h-2.5 mr-1" />
               DIGITAL ASSET
             </Badge>
           )}
           {product.productType === 'SUBSCRIPTION' && (
-            <Badge variant="brand" size="sm" className="bg-indigo-600 text-white border-0 shadow-sm">
+            <Badge variant="solid-indigo" size="sm">
               <Layers className="w-2.5 h-2.5 mr-1" />
               SUBSCRIPTION
             </Badge>
           )}
           {hasDiscount && (
-            <Badge variant="success" size="sm" className="bg-emerald-600 text-white border-0 shadow-sm">
+            <Badge variant="solid-emerald" size="sm">
               -{discountPercent}% OFF
             </Badge>
           )}
           {product.isFeatured && !hasDiscount && (
-            <Badge variant="default" size="sm" className="bg-slate-900 text-white border-0 shadow-sm">
+            <Badge variant="solid-dark" size="sm">
               FEATURED
             </Badge>
           )}

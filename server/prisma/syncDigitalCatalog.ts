@@ -73,6 +73,16 @@ async function main() {
           },
         });
       }
+      await prisma.productImage.deleteMany({ where: { productId: existing.id } });
+      await prisma.productImage.create({
+        data: {
+          productId: existing.id,
+          url: `/product-covers/${spec.slug}.svg`,
+          altText: spec.title,
+          isThumbnail: true,
+          sortOrder: 0,
+        },
+      });
       updated += 1;
       continue;
     }
@@ -100,7 +110,7 @@ async function main() {
         ratingCount: spec.ratingCount,
         salesCount: 0,
         images: {
-          create: [{ url: spec.imageUrl, isThumbnail: true, altText: spec.title }],
+          create: [{ url: `/product-covers/${spec.slug}.svg`, isThumbnail: true, altText: spec.title }],
         },
         variants: {
           create: spec.variants.map((v) => ({
@@ -130,6 +140,70 @@ async function main() {
       },
     });
     created += 1;
+  }
+
+  // Also sync covers for the 3 core digital/subscription products from seed.ts and fix iPhone 16 Pro broken image
+  const extraCoverUpdates: Array<{ slug: string; images: Array<{ url: string; altText: string; isThumbnail: boolean }> }> = [
+    {
+      slug: 'apex-design-system-component-studio-pro',
+      images: [{ url: '/product-covers/apex-design-system-component-studio-pro.svg', altText: 'Apex Design System Preview', isThumbnail: true }],
+    },
+    {
+      slug: 'fullstack-cloud-saas-engine-monorepo',
+      images: [{ url: '/product-covers/fullstack-cloud-saas-engine-monorepo.svg', altText: 'SaaS Codebase Editor', isThumbnail: true }],
+    },
+    {
+      slug: 'apex-cloud-api-ai-studio-pass',
+      images: [{ url: '/product-covers/apex-cloud-api-ai-studio-pass.svg', altText: 'Cloud API Stream', isThumbnail: true }],
+    },
+    {
+      slug: 'titanium-iphone-16-pro-studio',
+      images: [
+        { url: 'https://images.unsplash.com/photo-1592750475338-74b7b21085ab?auto=format&fit=crop&w=800&h=500&q=80', altText: 'iPhone 16 Pro Titanium', isThumbnail: true },
+        { url: 'https://images.unsplash.com/photo-1510557880182-3d4d3cba35a5?auto=format&fit=crop&w=800&h=500&q=80', altText: 'Camera array detail', isThumbnail: false },
+      ],
+    },
+    {
+      slug: 'sony-wh-1000xm5-wireless-headphones',
+      images: [
+        { url: 'https://images.unsplash.com/photo-1546435770-a3e426bf472b?auto=format&fit=crop&w=800&h=500&q=80', altText: 'Sony WH-1000XM5 Headphones', isThumbnail: true },
+        { url: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=800&h=500&q=80', altText: 'Headphones on stand', isThumbnail: false },
+      ],
+    },
+    {
+      slug: 'nike-air-max-pulse-horizon',
+      images: [
+        { url: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=800&h=500&q=80', altText: 'Nike Air Max Red', isThumbnail: true },
+        { url: 'https://images.unsplash.com/photo-1608231387042-66d1773070a5?auto=format&fit=crop&w=800&h=500&q=80', altText: 'Nike sneaker side profile', isThumbnail: false },
+      ],
+    },
+    {
+      slug: 'razer-blackwidow-v4-pro-keyboard',
+      images: [
+        { url: 'https://images.unsplash.com/photo-1587829741301-dc798b83add3?auto=format&fit=crop&w=800&h=500&q=80', altText: 'Mechanical Gaming Keyboard', isThumbnail: true },
+      ],
+    },
+    {
+      slug: 'nordic-horizon-minimalist-desk-lamp',
+      images: [
+        { url: 'https://images.unsplash.com/photo-1507473885765-e6ed057f782c?auto=format&fit=crop&w=800&h=500&q=80', altText: 'Architectural Desk Lamp', isThumbnail: true },
+      ],
+    },
+  ];
+
+  for (const item of extraCoverUpdates) {
+    const prod = await prisma.product.findUnique({ where: { slug: item.slug }, select: { id: true } });
+    if (!prod) continue;
+    await prisma.productImage.deleteMany({ where: { productId: prod.id } });
+    await prisma.productImage.createMany({
+      data: item.images.map((img, i) => ({
+        productId: prod.id,
+        url: img.url,
+        altText: img.altText,
+        isThumbnail: img.isThumbnail,
+        sortOrder: i,
+      })),
+    });
   }
 
   const [digitalCount, subCount, totalCount] = await Promise.all([

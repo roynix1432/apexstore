@@ -33,7 +33,7 @@ const productSchema = z.object({
   whopCheckoutUrl: safeHttpUrlSchema,
   images: z.array(
     z.object({
-      url: z.string().url(),
+      url: z.string().min(1),
       altText: z.string().optional(),
       isThumbnail: z.boolean().default(false),
     })

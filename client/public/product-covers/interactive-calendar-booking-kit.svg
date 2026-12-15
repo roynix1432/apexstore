@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500" viewBox="0 0 800 500" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="800" y2="500" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#18181B"/>
+      <stop offset="100%" stop-color="#27272A"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.75" cy="0.45" r="0.65">
+      <stop offset="0%" stop-color="#F97316" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#18181B" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="800" height="500" fill="url(#bg)"/>
+  <rect width="800" height="500" fill="url(#glow)"/>
+  <g opacity="0.08" stroke="#FFFFFF" stroke-width="1">
+    <line x1="0" y1="100" x2="800" y2="100"/><line x1="0" y1="200" x2="800" y2="200"/>
+    <line x1="0" y1="300" x2="800" y2="300"/><line x1="0" y1="400" x2="800" y2="400"/>
+    <line x1="200" y1="0" x2="200" y2="500"/><line x1="400" y1="0" x2="400" y2="500"/>
+    <line x1="600" y1="0" x2="600" y2="500"/>
+  </g>
+  <text x="48" y="128" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-weight="700" font-size="13" letter-spacing="1.6" fill="#FB923C">UI KITS</text>
+  <text x="48" y="178" font-family="Inter, -apple-system, BlinkMacSystemFont, sans-serif" font-weight="800" font-size="29" fill="#FFFFFF">Interactive Calendar &amp;</text><text x="48" y="216" font-family="Inter, -apple-system, BlinkMacSystemFont, sans-serif" font-weight="800" font-size="29" fill="#FFFFFF">Booking Scheduler Kit</text>
+  <rect x="48" y="272" width="336" height="34" rx="8" fill="#FFFFFF" fill-opacity="0.07" stroke="#FB923C" stroke-opacity="0.25"/>
+  <text x="64" y="294" font-family="ui-monospace, monospace" font-size="13" fill="#FFEDD5">calendar-booking-kit-v1.0.zip</text>
+  <rect x="48" y="422" width="160" height="32" rx="16" fill="#F97316" fill-opacity="0.22" stroke="#FB923C" stroke-opacity="0.45"/>
+  <text x="66" y="443" font-family="Inter, sans-serif" font-weight="600" font-size="12" fill="#FFFFFF">ApexStore Digital</text>
+  
+        <rect x="425" y="128" width="320" height="252" rx="16" fill="#27272A" stroke="#FB923C" stroke-opacity="0.28"/>
+        <rect x="448" y="148" width="140" height="16" rx="5" fill="#FFEDD5" opacity="0.85"/>
+        <rect x="448" y="186" width="44" height="30" rx="6" fill="#0F172A" stroke="#334155"/><rect x="502" y="186" width="44" height="30" rx="6" fill="#0F172A" stroke="#334155"/><rect x="556" y="186" width="44" height="30" rx="6" fill="#0F172A" stroke="#334155"/><rect x="610" y="186" width="44" height="30" rx="6" fill="#F97316" stroke="#334155"/><rect x="664" y="186" width="44" height="30" rx="6" fill="#0F172A" stroke="#334155"/><rect x="448" y="226" width="44" height="30" rx="6" fill="#0F172A" stroke="#334155"/><rect x="502" y="226" width="44" height="30" rx="6" fill="#0F172A" stroke="#334155"/><rect x="556" y="226" width="44" height="30" rx="6" fill="#F97316" stroke="#334155"/><rect x="610" y="226" width="44" height="30" rx="6" fill="#0F172A" stroke="#334155"/><rect x="664" y="226" width="44" height="30" rx="6" fill="#0F172A" stroke="#334155"/><rect x="448" y="266" width="44" height="30" rx="6" fill="#0F172A" stroke="#334155"/><rect x="502" y="266" width="44" height="30" rx="6" fill="#F97316" stroke="#334155"/><rect x="556" y="266" width="44" height="30" rx="6" fill="#0F172A" stroke="#334155"/><rect x="610" y="266" width="44" height="30" rx="6" fill="#0F172A" stroke="#334155"/><rect x="664" y="266" width="44" height="30" rx="6" fill="#0F172A" stroke="#334155"/><rect x="448" y="306" width="44" height="30" rx="6" fill="#0F172A" stroke="#334155"/><rect x="502" y="306" width="44" height="30" rx="6" fill="#0F172A" stroke="#334155"/><rect x="556" y="306" width="44" height="30" rx="6" fill="#0F172A" stroke="#334155"/><rect x="610" y="306" width="44" height="30" rx="6" fill="#0F172A" stroke="#334155"/><rect x="664" y="306" width="44" height="30" rx="6" fill="#0F172A" stroke="#334155"/>
+        
+</svg>

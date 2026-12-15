@@ -68,7 +68,7 @@ function toProductSpec(item: CompactDigitalInput): DigitalProductSeedSpec {
     deliveryInfo: 'Instant Whop Checkout Redirect + verified license key & downloadable ZIP archive.',
     ratingAvg: 0,
     ratingCount: 0,
-    imageUrl: item.imageUrl,
+    imageUrl: `/product-covers/${item.slug}.svg`,
     variants: isSub
       ? [
           {

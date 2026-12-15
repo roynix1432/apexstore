@@ -429,7 +429,7 @@ export const ShopPage: React.FC<ShopPageProps> = ({ initialParams = {}, onNaviga
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
               {Array.from({ length: 6 }).map((_, i) => (
                 <div key={i} className="space-y-3">
-                  <Skeleton className="aspect-4/5 w-full rounded-xl" />
+                  <Skeleton className="aspect-[16/10] w-full rounded-xl" />
                   <Skeleton className="h-4 w-3/4" />
                   <Skeleton className="h-4 w-1/3" />
                 </div>
@@ -466,7 +466,7 @@ export const ShopPage: React.FC<ShopPageProps> = ({ initialParams = {}, onNaviga
                   onClick={() => onNavigate('product-detail', { slug: product.slug })}
                   className="bg-white rounded-xl border border-slate-200 p-4 flex gap-5 hover:shadow-subtle transition-all cursor-pointer group"
                 >
-                  <div className="w-32 h-32 sm:w-40 sm:h-40 rounded-lg bg-slate-100 overflow-hidden shrink-0">
+                  <div className="w-40 sm:w-48 aspect-[16/10] rounded-lg bg-slate-100 overflow-hidden shrink-0">
                     <img
                       src={
                         product.images[0]?.url ||

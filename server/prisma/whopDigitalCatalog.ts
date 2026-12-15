@@ -615,6 +615,6 @@ const CORE_20_WHOP_DIGITAL_PRODUCTS: DigitalProductSeedSpec[] = [
 ];
 
 export const WHOP_COMPLIANT_DIGITAL_PRODUCTS: DigitalProductSeedSpec[] = [
-  ...CORE_20_WHOP_DIGITAL_PRODUCTS,
+  ...CORE_20_WHOP_DIGITAL_PRODUCTS.map((p) => ({ ...p, imageUrl: `/product-covers/${p.slug}.svg` })),
   ...ADDITIONAL_50_WHOP_DIGITAL_PRODUCTS,
 ];
